@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="it">
+<html lang="it" data-tab="home">
 <head>
 <meta charset="utf-8">
 <title>Fin-Fam</title>
@@ -72,10 +72,23 @@ table{border-collapse:collapse;width:100%;font-size:.8rem}th,td{padding:5px 6px;
 .lrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line);cursor:pointer}.lrow:last-child{border:0}.chev{color:var(--mute);margin-left:6px}
 .warn{border-color:var(--alt)}.ok{color:var(--in)}
 .catrow{padding:10px 0;border-top:1px solid var(--line)}.catrow input{margin:0 0 6px}.ibtn{padding:6px 10px;min-height:34px;font-size:.85rem}.catto{width:auto;margin:0;padding:6px;font-size:.85rem}
+:root{--on:#fff;--brand:#147d70}
+@media(prefers-color-scheme:dark){:root{--on:#06100e;--brand:#24a68d}}
+html[data-tab=home]{--main:#147d70}html[data-tab=list]{--main:#2b7bb9}html[data-tab=add]{--main:#1f9a82}html[data-tab=inv]{--main:#5b5fc7}html[data-tab=nw]{--main:#a5477a}html[data-tab=set]{--main:#4f6275}html[data-tab=sync]{--main:#1f8fa6}
+@media(prefers-color-scheme:dark){html[data-tab=home]{--main:#24a68d}html[data-tab=list]{--main:#5aa9e6}html[data-tab=add]{--main:#3fcab0}html[data-tab=inv]{--main:#8c8cf0}html[data-tab=nw]{--main:#d27bb0}html[data-tab=set]{--main:#9aa9b4}html[data-tab=sync]{--main:#4fc0d8}}
+@supports (color:color-mix(in srgb,red,blue)){:root{--pg:color-mix(in srgb,var(--main) 5%,var(--bg));--soft:color-mix(in srgb,var(--main) 14%,var(--card))}}
+html,body{background:var(--pg,var(--bg))}
+#hdr{background:var(--pg,var(--bg));border-top:3px solid var(--main)}
+.sdot{border-color:var(--pg,var(--bg))}
+h1{color:var(--main)}
+.seg button.on,.chip.on,nav button .fi{color:var(--on)}
+nav button .fi{background:var(--brand)}
+.ib.on{background:var(--soft);color:var(--main);border-color:var(--main)}
+.ym{display:flex;gap:8px}.ym select{margin:0 0 12px}
 </style>
 </head>
 <body>
-<header id="hdr"><div class="ttl"><b>Fin-Fam</b><small>La finanza della tua famiglia</small></div><div class="acts"><button id="syncbtn" class="ib" hidden onclick="DR.needsAuth||DR.dirty?drSync():go('settings')"></button><button id="pvbtn" class="ib" onclick="pvToggle()" aria-label="Nascondi gli importi" aria-pressed="false" title="Nascondi/mostra gli importi"></button><button id="setbtn" class="ib" onclick="go('settings')" aria-label="Impostazioni" title="Impostazioni"></button></div></header>
+<header id="hdr"><div class="ttl"><b>Fin-Fam</b><small>La finanza della tua famiglia</small></div><div class="acts"><button id="syncbtn" class="ib" onclick="goSync()"></button><button id="pvbtn" class="ib" onclick="pvToggle()" aria-label="Nascondi gli importi" aria-pressed="false" title="Nascondi/mostra gli importi"></button><button id="setbtn" class="ib" onclick="go('settings')" aria-label="Impostazioni" title="Impostazioni"></button></div></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
@@ -115,7 +128,7 @@ const mName=m=>{const [y,mo]=m.split('-');return new Date(y,mo-1,1).toLocaleDate
 const shift=d=>{const [y,m]=month.split('-').map(Number);const dt=new Date(y,m-1+d,1);month=dt.getFullYear()+'-'+pad(dt.getMonth()+1);render()};
 let UC=0;const uid=()=>Date.now().toString(36)+(++UC).toString(36)+Math.random().toString(36).slice(2,6);
 const sum=(a,t)=>a+t.amount,byD=(x,y)=>x.date.localeCompare(y.date);
-const real=()=>S.tx.filter(t=>t.type!=='pay');
+const real=()=>{const a=S.tx.filter(t=>t.type!=='pay');if(S.opt&&S.opt.bpIn===false)return a;return a.concat(a.filter(t=>t.pay&&t.bpm>0).map(t=>({id:'bp-'+t.id,src:t.id,virtual:true,type:'in',amount:t.bpm,cat:BPIN,date:t.date,note:'Busta paga'+(t.company?' '+t.company:''),bp:false,pay:false})))};
 const monthTx=()=>real().filter(t=>t.date.startsWith(month)).sort((a,b)=>byD(b,a));
 const nextM=d=>{const [y,m,dd]=d.split('-').map(Number),l=new Date(y,m+1,0).getDate(),t=new Date(y,m,Math.min(dd,l));return t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())};
 const mnav=()=>`<div class="mnav"><button class="ghost" onclick="shift(-1)">‹</button><b>${mName(month)}</b><button class="ghost" onclick="shift(1)">›</button></div>`;
@@ -154,6 +167,7 @@ function lines(p,na,nb){
 
 /* ---------- riepilogo ---------- */
 function txRow(t){
+  if(t.virtual)return `<div class="tx row"><div><div>${esc(t.cat)} · ${esc(t.note)}</div><div class="mute">${fd(t.date)} · dalla busta paga</div></div><div class="row"><b class="in">+${eur(t.amount)}</b><button class="ic" onclick="openForm('${t.src}','edit')" aria-label="Apri la busta paga">✎</button></div></div>`;
   const s=t.type==='in'&&!isTax(t.cat)?1:-1,bp=t.bp?` · 🎟 buoni ${eur(t.bpv)} + resto ${eur(t.bpr)}`:'',
   pay=t.pay&&t.gross?` · Lordo ${eur(t.gross)} · Trattenute ${eur(t.ded||0)} (${(t.pct||0).toFixed(1).replace('.',',')}%)`:'';
   return `<div class="tx row"><div><div>${esc(t.cat)}${t.company?' · '+esc(t.company):''}${t.note?' · '+esc(t.note):''}</div><div class="mute">${fd(t.date)}${bp}${pay}</div></div><div class="row"><b class="${s>0?'in':'out'}">${s>0?'+':'−'}${eur(t.amount)}</b><button class="ic" onclick="openForm('${t.id}','edit')" aria-label="Modifica">✎</button><button class="ic" onclick="openForm('${t.id}','dup')" aria-label="Duplica nel mese successivo">⧉</button><button class="del" onclick="del('${t.id}')" aria-label="Elimina">✕</button></div></div>`;
@@ -223,7 +237,7 @@ function list(){
   const ys=[...new Set([...real().map(t=>t.date.slice(0,4)),today().slice(0,4)])].sort().reverse(),
   o=(v,l,sel)=>`<option value="${esc(v)}" ${sel?'selected':''}>${esc(l)}</option>`,
   gs=['Entrate',...GR.map(g=>g[0]),'Altro'],
-  cs=F.g==='Entrate'?CI:F.g?(GR.find(g=>g[0]===F.g)||[0,[]])[1]:[...GR.flatMap(g=>g[1]),...CI];
+  cs=F.g==='Entrate'?[...CI,BPIN]:F.g?(GR.find(g=>g[0]===F.g)||[0,[]])[1]:[...GR.flatMap(g=>g[1]),...CI,BPIN];
   return `<h1>Movimenti</h1><div class="card"><input id="f-q" type="search" placeholder="🔍 Cerca testo, categoria, importo…" value="${esc(F.q)}" oninput="fq(this.value)" style="margin-bottom:8px">
   <div class="fgrid"><select onchange="setF('y',this.value)">${o('','Tutti gli anni',!F.y)}${ys.map(y=>o(y,y,F.y===y)).join('')}</select>
   <select onchange="setF('m',this.value)">${o('','Tutti i mesi',!F.m)}${MN.map((m,i)=>o(pad(i+1),m,F.m===pad(i+1))).join('')}</select>
@@ -351,12 +365,12 @@ function delAsset(id){if(confirm('Eliminare il titolo e tutte le sue operazioni?
 
 /* ---------- impostazioni ---------- */
 function settings(){
+  if(sv==='sync')return syncPage();
   if(catv)return catMgr();
   const A=S.agos;
-  return `<h1>Impostazioni</h1>${privCard()}${catCard()}${drCard()}${impCard()}<div class="card"><h2 style="margin-top:0">PAC</h2>${S.pacs.map((p,i)=>`<div class="row" style="gap:8px"><input value="${esc(p)}" onchange="renPac(${i},this.value)">${pacUsed(p)?'':`<button class="ghost" style="margin-bottom:12px" onclick="delPac(${i})" aria-label="Elimina PAC">✕</button>`}</div>`).join('')}<button class="ghost" onclick="addPac()">+ Aggiungi PAC</button></div>
+  return `<h1>Impostazioni</h1>${privCard()}${catCard()}${optCard()}${impCard()}<div class="card"><h2 style="margin-top:0">PAC</h2>${S.pacs.map((p,i)=>`<div class="row" style="gap:8px"><input value="${esc(p)}" onchange="renPac(${i},this.value)">${pacUsed(p)?'':`<button class="ghost" style="margin-bottom:12px" onclick="delPac(${i})" aria-label="Elimina PAC">✕</button>`}</div>`).join('')}<button class="ghost" onclick="addPac()">+ Aggiungi PAC</button></div>
   <div class="card"><h2 style="margin-top:0">Scenario rata Agos</h2><label>Importo mensile (€)</label><input type="number" inputmode="decimal" value="${A.amt}" onchange="S.agos.amt=Math.max(0,parseFloat(this.value)||0);save();render()">
-  <label>Ultimo mese in cui compare</label><input type="month" value="${A.until}" onchange="if(this.value){S.agos.until=this.value;save();render()}"></div>
-  <div class="card"><h2 style="margin-top:0">Copia di sicurezza</h2><p class="mute">I dati sono salvati su questo dispositivo. Scarica una copia per non perderli.</p><button onclick="backup()">Scarica copia dei dati</button></div>
+  <label>Ultimo mese in cui compare</label>${ymSel(A.until,'agosYM(this)')}</div>
   <p class="mute" style="text-align:center"><a href="privacy.html" style="color:var(--main)">Informativa sulla privacy</a></p>`;
 }
 function renPac(i,v){v=v.trim();const o=S.pacs[i];if(!v)return render();if(S.pacs.includes(v)&&v!==o){alert('Esiste già un PAC con questo nome.');return render()}S.pacs[i]=v;S.inv.forEach(a=>{if(a.pac===o)a.pac=v});S.cash.forEach(c=>{if(c.pac===o)c.pac=v});save();render()}
@@ -706,7 +720,7 @@ function nwManage(){
   ${sec==='cash'?`<label>Valuta</label><select onchange="nwEdit('cash',${i},'cur',this.value)">${sl('EUR','Euro (€)',it.cur!=='CNY')}${sl('CNY','RMB (¥)',it.cur==='CNY')}</select>
   <label style="display:flex;gap:8px;align-items:center;color:var(--ink);margin-bottom:10px"><input type="checkbox" style="width:auto;margin:0" ${it.liq?'checked':''} onchange="nwEdit('cash',${i},'liq',this.checked?1:0)"> Conta nella “Liquidità” del grafico</label>`:''}
   ${sec==='stocks'&&it.auto!=='liq'?`<label>Titolo degli Investimenti (somma tutti i PAC con questo nome)</label><select onchange="nwEdit('stocks',${i},'link',this.value)">${sl('','Automatico (stesso nome della voce)',!it.link)}${names.map(n=>sl(esc(n),esc(n),it.link===n)).join('')}</select>`:''}
-  ${it.auto==='liq'?'':`<div class="fgrid"><div><label>Attiva dal</label><input type="month" value="${it.from||''}" onchange="nwEdit('${sec}',${i},'from',this.value)"></div><div><label>Ultimo mese</label><input type="month" value="${it.until||''}" onchange="nwEdit('${sec}',${i},'until',this.value)"></div></div>
+  ${it.auto==='liq'?'':`<div class="fgrid"><div><label>Attiva dal</label>${ymSel(it.from,`nwYM('${sec}',${i},'from',this)`)}</div><div><label>Ultimo mese</label>${ymSel(it.until,`nwYM('${sec}',${i},'until',this)`)}</div></div>
   <div class="row" style="gap:8px">${it.until?`<button class="ghost" style="flex:1" onclick="nwReopen('${sec}',${i})">Riapri</button>`:`<button class="ghost" style="flex:1" onclick="nwClose('${sec}',${i})">Chiudi da ${mName(nwm)}</button>`}<button class="ghost" style="flex:1;color:var(--out)" onclick="nwDel('${sec}',${i})">Elimina</button></div>`}</div>`}).join('')}
   <button style="width:100%" onclick="nwAdd('${sec}')">+ Aggiungi voce da ${mName(nwm)}</button>`;
 }
@@ -1193,18 +1207,20 @@ function catMgr(){
   <div class="row" style="gap:6px;margin-top:10px"><input id="ci" placeholder="Nuova categoria di entrata" style="margin:0"><button onclick="catIncAdd()" aria-label="Aggiungi categoria di entrata">+</button></div></div>`;
 }
 function hdrUpdate(){
-  const g=id=>document.getElementById&&document.getElementById(id),s=g('setbtn');
-  if(s&&!s.dataset.i){s.innerHTML=ICON.gear;s.dataset.i='1'}
-  const b=g('syncbtn');if(!b)return;
-  b.hidden=!DR.connected;if(!DR.connected)return;
-  const st=DR.needsAuth?'out':DR.dirty?'alt':'in';
-  b.innerHTML=ICON.cloud+`<i class="sdot" style="background:var(--${st})"></i>`;
-  b.setAttribute('aria-label',DR.needsAuth?'Sessione Google scaduta: tocca per riconnettere':DR.dirty?'Modifiche da sincronizzare: tocca per sincronizzare':'Sincronizzato con Google Drive');
+  const g=id=>document.getElementById&&document.getElementById(id),s=g('setbtn'),b=g('syncbtn');
+  if(s){if(!s.dataset.i){s.innerHTML=ICON.gear;s.dataset.i='1'}s.classList.toggle('on',tab==='settings'&&sv==='app')}
+  if(!b)return;
+  const st=!DR.connected?'neu':DR.needsAuth?'out':DR.dirty?'alt':'in',lab=!DR.connected?'Sincronizzazione: Google Drive non collegato':DR.needsAuth?'Sessione Google scaduta: apri la sincronizzazione':DR.dirty?'Modifiche da sincronizzare: apri la sincronizzazione':'Sincronizzato con Google Drive';
+  b.hidden=false;b.innerHTML=ICON.cloud+`<i class="sdot" style="background:var(--${st})"></i>`;b.classList.toggle('on',tab==='settings'&&sv==='sync');b.setAttribute('aria-label',lab);b.title=lab;
 }
 function rel(d){const t=today(),y=new Date();y.setDate(y.getDate()-1);return d===t?'Oggi':d===y.getFullYear()+'-'+pad(y.getMonth()+1)+'-'+pad(y.getDate())?'Ieri':fd(d)}
 function todoItems(){
-  const cm=today().slice(0,7),L=[],sv=S.nws[cm];
-  if(!(sv&&sv.saved))L.push({t:'Patrimonio di '+mName(cm)+' non ancora salvato',a:`nwm='${cm}';nwv='data';go('nw')`});
+  const cm=today().slice(0,7),L=[],ks=Object.keys(S.nws).filter(k=>S.nws[k].saved).sort();
+  if(ks.length){
+    const miss=[],last=pmo(cm);let k=ks[0];
+    while(k<=last){if(!(S.nws[k]&&S.nws[k].saved))miss.push(k);const [y,m]=k.split('-').map(Number),d=new Date(y,m,1);k=d.getFullYear()+'-'+pad(d.getMonth()+1)}
+    if(miss.length)L.push({t:miss.length===1?'Patrimonio di '+mName(miss[0])+' non ancora salvato':'Patrimonio di '+miss.length+' mesi non salvato (da '+mName(miss[0])+')',a:`nwm='${miss[0]}';nwv='data';go('nw')`});
+  }
   const st=nwState(cm),cn=S.nwd.cash.filter(c=>c.cur==='CNY'&&act(c,cm)&&st.v[c.id]&&!(+st.fxi[c.id]>0));
   if(cn.length)L.push({t:'Cambio RMB mancante per '+cn.length+(cn.length>1?' conti':' conto'),a:`nwm='${cm}';nwv='data';go('nw')`});
   let old=0;S.inv.forEach(a=>{const c=calc(a);if(c.q>0&&c.last&&(Date.parse(today())-Date.parse(c.last.date))/864e5>30)old++});
@@ -1260,8 +1276,22 @@ function pacView(){
   <div class="row" style="gap:8px;margin-bottom:12px"><button style="flex:1" onclick="iv={v:'form',id:null};render()">+ Operazione</button><button class="ghost" style="flex:1" onclick="iv={v:'cform',pi:${iv.pi}};render()">+ Liquidità / FEE</button></div>
   ${rs.length?rs.map(r=>assetCard(r.a,r.c)).join(''):'<div class="card empty">Nessun titolo in questo PAC.</div>'}`;
 }
+const BPIN='🎟 Buoni pasto';
+let sv='app';
+function ymSel(val,fn){
+  const [y,m]=String(val||'').split('-'),cy=+today().slice(0,4),ys=[];
+  for(let k=cy-15;k<=cy+6;k++)ys.push(k);if(y&&!ys.includes(+y))ys.push(+y);ys.sort((a,b)=>a-b);
+  return `<div class="ym"><select aria-label="Mese" onchange="${fn}"><option value="">Mese</option>${MN.map((n,i)=>`<option value="${pad(i+1)}" ${m===pad(i+1)?'selected':''}>${n}</option>`).join('')}</select><select aria-label="Anno" onchange="${fn}"><option value="">Anno</option>${ys.map(k=>`<option value="${k}" ${+y===k?'selected':''}>${k}</option>`).join('')}</select></div>`;
+}
+function ymRead(el){const s=el.querySelectorAll('select'),m=s[0].value,y=s[1].value;return m&&y?y+'-'+m:(!m&&!y?'':null)}
+function nwYM(sec,i,k,sel){const v=ymRead(sel.parentNode);if(v===null)return;nwEdit(sec,i,k,v)}
+function agosYM(sel){const v=ymRead(sel.parentNode);if(v){S.agos.until=v;save();render()}}
+function goSync(){tab='settings';sv='sync';catv=false;ed=null;render();scrollTo(0,0)}
+function optSet(k,v){S.opt=S.opt||{};S.opt[k]=v;save();render()}
+function optCard(){return `<div class="card"><h2 style="margin-top:0">Entrate</h2><label style="display:flex;gap:8px;align-items:flex-start;color:var(--ink)"><input type="checkbox" style="margin:3px 0 0" ${S.opt&&S.opt.bpIn===false?'':'checked'} onchange="optSet('bpIn',this.checked)"><span>Mostra i <b>buoni pasto</b> della busta paga come voce di entrata. Con l’opzione attiva contano nelle entrate nette e nel Saving; spenta, restano solo nei dati della busta paga.</span></label></div>`}
+function syncPage(){return `<h1>Sincronizzazione</h1>${drCard()}<div class="card"><h2 style="margin-top:0">Copia di sicurezza su file</h2><p class="mute">I dati sono salvati su questo dispositivo e, se hai collegato Drive, anche nel tuo Google Drive. Puoi scaricare anche una copia in un file.</p><button onclick="backup()">Scarica copia dei dati</button></div>`}
 const TABS=[['home','Home','home'],['list','Movimenti','swap'],['add','Aggiungi','plus',1],['inv','Investimenti','chart'],['nw','Patrimonio','bank']];
-const go=k=>{tab=k;ed=null;if(k==='inv')iv={v:'list',id:null};if(k==='settings')catv=false;render();scrollTo(0,0)};
+const go=k=>{tab=k;ed=null;if(k==='inv')iv={v:'list',id:null};if(k==='settings'){catv=false;sv='app'}render();scrollTo(0,0)};
 function render(){
   $('#app').innerHTML=(DR.connected&&DR.needsAuth?drBar():'')+{home,add,list,inv:invest,nw:nwTab,settings}[tab]();
   $('#nav').innerHTML=TABS.map(([k,l,ic,fab])=>`<button class="${k===tab?'on':''}${fab?' fab':''}" onclick="go('${k}')" aria-label="${l}">${fab?`<span class="fi">${ICON[ic]}</span>`:ICON[ic]}<small>${l}</small></button>`).join('');
@@ -1269,6 +1299,7 @@ function render(){
   if(tab==='inv'&&iv.v==='form')invTog();
   if(tab==='inv'&&iv.v==='cform')cfTog();
   if(tab==='nw'&&nwv==='data')nwLive();
+  if(document.documentElement&&document.documentElement.dataset)document.documentElement.dataset.tab=tab==='settings'?(sv==='sync'?'sync':'set'):tab;
   hdrUpdate();pvApply();
 }
 normS();render();drStart();
