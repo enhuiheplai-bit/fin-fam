@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <title>FinFam</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#147d70">
+<meta name="theme-color" content="#e6f0ed" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#07110f" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -58,6 +59,10 @@ button{cursor:pointer}
 .sub{padding:6px 0 2px 12px}
 .sub .row{padding:4px 0;font-size:.92rem}
 .delta{font-size:.78rem;color:var(--mute)}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.dep{display:block;text-align:left;padding:12px;border-radius:14px;border:0;background:var(--soft);color:var(--ink);font:inherit;min-width:0}
+.dep .r{font-size:1.6rem;font-weight:700;color:var(--main-ink);font-variant-numeric:tabular-nums;line-height:1.2}
+.dep .small{margin-top:2px}
 .tx{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
 .tx:last-child{border:0}
 .tx .e{width:36px;height:36px;border-radius:10px;background:var(--soft);display:grid;place-items:center;font-size:1.1rem;flex:none}
@@ -141,12 +146,67 @@ details.yr>summary b,details.mo>summary b{flex:none;white-space:nowrap}
 .ybars{position:relative;touch-action:pan-y}.ybars svg{display:block;width:100%}.ybars text{fill:var(--mute);font-size:11px;font-family:inherit}
 .ybars rect.b{cursor:pointer}
 table.bpt{width:100%;border-collapse:collapse;font-size:.92rem}table.bpt td{padding:7px 0;border-bottom:1px solid var(--line)}table.bpt td:last-child{text-align:right}
+/* ===== 2.2 · stile vetro ===== */
+:root{--bg:#eaf2ef;--card:rgba(255,255,255,.62);--gb:rgba(255,255,255,.8);--solid:#f7fbfa;--ink:#10201d;--mute:#4f625e;--line:rgba(16,32,29,.08);--track:rgba(16,32,29,.08);
+  --main:#147d70;--main-ink:#0f5c52;--on-main:#fff;--soft:rgba(20,125,112,.10);--in:#0f6e4c;--out:#b23a33;--warn:#7a4f00;--warn-bg:rgba(255,190,40,.26);--grid:rgba(16,32,29,.08);
+  --tin:rgba(18,128,90,.10);--tout:rgba(194,65,58,.09);--btn:rgba(255,255,255,.6);--bar:rgba(255,255,255,.58);--sh:0 10px 30px rgba(16,60,52,.10);--blur:blur(22px) saturate(170%);
+  --glow:radial-gradient(circle at 12% 6%,rgba(20,125,112,.36) 0,rgba(20,125,112,0) 42%),radial-gradient(circle at 96% 32%,rgba(64,196,178,.30) 0,rgba(64,196,178,0) 40%),radial-gradient(circle at 18% 80%,rgba(150,220,200,.45) 0,rgba(150,220,200,0) 45%)}
+@media(prefers-color-scheme:dark){:root{--bg:#07110f;--card:rgba(255,255,255,.075);--gb:rgba(255,255,255,.13);--solid:#101a18;--ink:#eaf3f1;--mute:#a7bab6;--line:rgba(255,255,255,.09);--track:rgba(255,255,255,.10);
+  --main:#3cc7b2;--main-ink:#7fe0d1;--on-main:#04211c;--soft:rgba(60,199,178,.13);--in:#5fd9a4;--out:#ff958b;--warn:#ffd27a;--warn-bg:rgba(255,190,40,.16);--grid:rgba(255,255,255,.09);
+  --tin:rgba(95,217,164,.12);--tout:rgba(255,149,139,.12);--btn:rgba(255,255,255,.10);--bar:rgba(22,34,32,.62);--sh:0 10px 30px rgba(0,0,0,.35);
+  --glow:radial-gradient(circle at 12% 6%,rgba(30,170,150,.30) 0,rgba(30,170,150,0) 42%),radial-gradient(circle at 96% 32%,rgba(40,110,170,.24) 0,rgba(40,110,170,0) 40%),radial-gradient(circle at 18% 80%,rgba(20,125,112,.28) 0,rgba(20,125,112,0) 45%)}}
+html,body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--glow),var(--bg);pointer-events:none}
+body{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+h1{font-size:1.5rem;letter-spacing:-.3px;margin:6px 2px 12px}
+h2{font-size:1.02rem}
+.card,details.yr>summary,.yrb{background:var(--card);border:1px solid var(--gb);box-shadow:var(--sh);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.card{border-radius:24px;padding:16px 18px}
+details.yr>summary{border-radius:22px}details.yr[open]>summary{border-radius:22px 22px 0 0;box-shadow:none}.yrb{border-radius:0 0 22px 22px;border-top:1px solid var(--line)}
+.big{font-size:2.3rem;letter-spacing:-1px;line-height:1.1}
+#hdr{background:transparent;border:0;padding:calc(8px + env(safe-area-inset-top)) 12px 4px}
+#hdr .in{background:var(--bar);border:1px solid var(--gb);border-radius:22px;padding:8px 8px 8px 16px;box-shadow:0 6px 20px rgba(16,60,52,.10);-webkit-backdrop-filter:blur(24px) saturate(170%);backdrop-filter:blur(24px) saturate(170%)}
+#hdr b{font-size:1.15rem;letter-spacing:-.2px}
+.ib{width:42px;height:42px;border-radius:21px;border:0;background:var(--btn)}
+.ib.w{border-radius:21px;background:var(--warn-bg);color:var(--warn)}.ib.w svg{width:16px;height:16px;stroke-width:2.3}
+main{padding:10px 14px 24px}
+.mnav{margin:4px 0 12px}.mnav b{font-size:1.35rem;letter-spacing:-.4px}
+.mnav button{width:44px;height:44px;border-radius:22px;border:1px solid var(--gb);background:var(--btn);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.seg{background:var(--btn);border:1px solid var(--gb);border-radius:16px;padding:4px;gap:4px;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.seg button{border-radius:12px}
+.seg button.on{background:rgba(255,255,255,.92);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+@media(prefers-color-scheme:dark){.seg button.on{background:rgba(255,255,255,.18)}}
+.chip{background:var(--btn);border:1px solid var(--gb)}
+.chip.on{background:var(--soft);border-color:var(--main)}
+input,select,textarea{background:var(--btn);border:1px solid var(--line);border-radius:14px}
+.btn{color:var(--on-main);border-radius:14px}.btn.g,.btn.d{border-color:var(--line);background:var(--btn)}
+.bar{background:var(--track)}
+.kpis.two{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.kpi.t{padding:10px 12px;border-radius:16px;min-width:0}.kpi.t.in{background:var(--tin)}.kpi.t.out{background:var(--tout)}
+.kpi.t .v{font-size:1.1rem}
+.hero .hp{font-size:1rem;font-weight:600;color:var(--main)}
+.dep{border-radius:18px}.dep .r{color:var(--main)}
+.tx .e{border-radius:12px}
+nav{background:transparent;border:0;padding:0 12px calc(10px + env(safe-area-inset-bottom));pointer-events:none}
+nav .in{pointer-events:auto;height:68px;border-radius:34px;background:var(--bar);border:1px solid var(--gb);box-shadow:0 12px 30px rgba(16,60,52,.16);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%)}
+nav button.on{color:var(--main)}
+nav .add{width:52px;height:52px;border-radius:26px;margin-top:0;color:var(--on-main);box-shadow:0 6px 16px rgba(20,125,112,.38)}nav .add.on{color:var(--on-main)}
+#ov{background:rgba(0,0,0,.35)}
+#sh{background:var(--solid);border-radius:24px 24px 0 0}
+.res{background:var(--solid)}.res button{background:var(--solid)}
+#toast{bottom:calc(100px + env(safe-area-inset-bottom));border-radius:14px}
+/* Android meno recenti e "riduci trasparenza": vetro solo sulle barre */
+html.lite .card,html.lite details.yr>summary,html.lite .yrb,html.lite .mnav button,html.lite .seg{-webkit-backdrop-filter:none;backdrop-filter:none}
+html.lite{--card:rgba(255,255,255,.86)}
+@media(prefers-color-scheme:dark){html.lite{--card:rgba(22,33,31,.9)}}
+@media(prefers-reduced-transparency:reduce){:root{--card:var(--solid);--bar:var(--solid)}.card,details.yr>summary,.yrb,#hdr .in,nav .in,.mnav button,.seg{-webkit-backdrop-filter:none;backdrop-filter:none}}
 </style>
+<script>(function(){var m=navigator.deviceMemory;if(/Android/i.test(navigator.userAgent)&&(!m||m<=4))document.documentElement.classList.add('lite')})();</script>
 </head>
 <body>
 <header id="hdr"><div class="in">
   <div class="t"><b id="ttl">FinFam</b><button id="st" onclick="refresh(true)"><i></i><span id="stt">…</span></button></div>
-  <button class="ib w hide" id="ckb" title="Cose da sistemare nel foglio" aria-label="Cose da sistemare nel foglio" onclick="openCtrl()">⚠ <span id="ckn"></span></button>
+  <button class="ib w hide" id="ckb" title="Cose da sistemare nel foglio" aria-label="Cose da sistemare nel foglio" onclick="openCtrl()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg><span id="ckn"></span></button>
   <button class="ib" title="Nascondi gli importi" aria-label="Nascondi gli importi" onclick="togglePriv()"><svg viewBox="0 0 24 24" id="eye"></svg></button>
   <button class="ib" title="Impostazioni" aria-label="Impostazioni" onclick="openSettings()"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div></header>
@@ -311,8 +371,8 @@ function monthNav(cur, list, fn) {
 /* ================= Home ================= */
 const verLt = (a, b) => { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 function scriptMsg() {
-  if (verLt(D.ver, '2.1.0')) return `<div class="msg">Per buste paga, ricerca su tutti gli anni e nuovi controlli serve anche il nuovo script del foglio: segui la guida, sezione “Aggiornamenti”.</div><br>`;
-  if (D.fv === false) return `<div class="msg">Nel foglio usa una volta il menu <b>FinFam &gt; Aggiorna il foglio</b>: aggiunge le note sulle colonne e i nuovi controlli.</div><br>`;
+  if (verLt(D.ver, '2.2.0')) return `<div class="msg">Per Asset Cina e conti deposito serve anche il nuovo script del foglio: segui la guida, sezione “Aggiornamenti”.</div><br>`;
+  if (D.fv === false) return `<div class="msg">Nel foglio usa una volta il menu <b>FinFam &gt; Aggiorna il foglio</b>: aggiunge Asset Cina, la scheda Conti deposito e i nuovi controlli.</div><br>`;
   return '';
 }
 function homeMonths() { const i = D.months.findIndex(hasData); return i < 0 ? [curYm()] : D.months.slice(i); }
@@ -337,6 +397,11 @@ function cmpLine(k, m, good) {
   const a = deltaTxt(rv(k, m), rv(k, pm), 'rispetto a ' + pn, 'come ' + pn, good), b = deltaTxt(rv(k, m), prevAvg(k, m), 'rispetto alla media di 12 mesi', 'in linea con la media di 12 mesi', good);
   return a || b ? `<div class="small"><span class="mute">${k === 'uscite' ? 'Uscite' : 'Entrate'}:</span> ${[a, b].filter(Boolean).join(' · ')}</div>` : '';
 }
+/** Riquadro principale della Home: saving grande, entrate e uscite sotto. */
+function heroKpi(lab, en, us, sv, sp) {
+  return `<div class="mute">${lab}</div><div class="row" style="justify-content:flex-start;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="big amt">${eur(sv)}</span><span class="hp">${pct(sp)}</span></div>
+  <div class="kpis two"><div class="kpi t in"><div class="l">Entrate</div><div class="v in-c">${A(en)}</div></div><div class="kpi t out"><div class="l">Uscite</div><div class="v out-c">${A(us)}</div></div></div>`;
+}
 function homeView() {
   let h = scriptMsg() + `<div class="seg" style="margin-bottom:10px">${[['m', 'Mese'], ['y', 'Anno']].map(([k, n]) => `<button class="${UI.hv === k ? 'on' : ''}" onclick="setHv('${k}')">${n}</button>`).join('')}</div>`;
   return h + (UI.hv === 'y' ? yearView() : monthView());
@@ -349,10 +414,7 @@ function monthView() {
   let h = monthNav(m, months, 'setHm');
   if (!hasData(m)) h += `<div class="card"><div class="empty">Nessun dato per ${ymName(m)}.<br>${m === curYm() ? 'Il mese è appena iniziato: aggiungi le spese dal pulsante +, e a inizio del prossimo mese incolla gli estratti conto nel foglio.' : ''}</div></div>`;
   else {
-    h += `<div class="card"><div class="kpis">
-      <div class="kpi"><div class="l">Entrate</div><div class="v in-c">${A(en)}</div></div>
-      <div class="kpi"><div class="l">Uscite</div><div class="v out-c">${A(us)}</div></div>
-      <div class="kpi"><div class="l">Saving</div><div class="v">${A(sv)}</div><div class="small mute">${pct(sp)}</div></div></div>
+    h += `<div class="card hero">${heroKpi('Saving del mese', en, us, sv, sp)}
       <div style="margin-top:10px;display:grid;gap:2px">
       ${cmpLine('uscite', m, false)}${cmpLine('entrate', m, true)}
       </div>
@@ -412,10 +474,7 @@ function yearView() {
   if (!ms.length) return h + `<div class="card empty">Nessun dato per il ${y}.</div>`;
   const en = sumK('entrate', ms), us = sumK('uscite', ms), sv = sumK('saving', ms);
   const last = ms[ms.length - 1], part = +last.slice(5) < 12 || last === curYm();
-  h += `<div class="card"><div class="mute small" style="margin-bottom:4px">${part ? 'Da ' + MESI[+ms[0].slice(5) - 1] + ' a ' + MESI[+last.slice(5) - 1] + (last === curYm() ? ' (in corso)' : '') : 'Anno intero'}</div><div class="kpis">
-    <div class="kpi"><div class="l">Entrate</div><div class="v in-c">${A(en)}</div></div>
-    <div class="kpi"><div class="l">Uscite</div><div class="v out-c">${A(us)}</div></div>
-    <div class="kpi"><div class="l">Saving</div><div class="v">${A(sv)}</div><div class="small mute">${pct(en ? sv / en : null)}</div></div></div>
+  h += `<div class="card"><div class="mute small" style="margin-bottom:4px">${part ? 'Da ' + MESI[+ms[0].slice(5) - 1] + ' a ' + MESI[+last.slice(5) - 1] + (last === curYm() ? ' (in corso)' : '') : 'Anno intero'}</div>${heroKpi('Saving', en, us, sv, en ? sv / en : null)}
     <div style="margin-top:10px;display:grid;gap:2px">${yearCmp('uscite', ms, false)}${yearCmp('entrate', ms, true)}</div>
     ${entrateDett(ms)}</div>`;
   h += yearBars(y);
@@ -835,15 +894,20 @@ function patView() {
   if (!ms.length) return `<h1>Patrimonio</h1><div class="card empty">Ancora nessun mese con i Saldi compilati.<br>Compila la scheda Saldi nel foglio: qui vedrai net worth, conti e investimenti.</div>`;
   if (!UI.pm || !ms.includes(UI.pm)) UI.pm = ms[ms.length - 1];
   const m = UI.pm, i = ms.indexOf(m), pm = ms[i - 1], ye = ms.filter(x => x < m.slice(0, 4) + '-01').pop();
-  const nw = rv('nw', m), nwt = rv('nw_tot', m);
+  const nw = rv('nw', m), nwt = rv('nw_tot', m), mi = MI[m], hasAC = !!RM.asset_cina;
+  const rmbAC = D.saldi.filter(s => s.s === 'Asset Cina' && s.c === 'RMB' && s.o && s.o[mi] != null && s.x[mi] != null);
+  const yuanAC = rmbAC.some(s => Math.abs(s.o[mi] - s.x[mi]) > 0.005) ? rmbAC.reduce((t, s) => t + s.o[mi], 0) : 0;
   const dl = (k, ref, lab) => { const a = rv(k, m), b = ref ? rv(k, ref) : null; if (a == null || b == null) return ''; const d = a - b; return `<div class="small"><span class="${d >= 0 ? 'in-c' : 'out-c'} amt">${d >= 0 ? '+' : ''}${eur(d)}</span> <span class="mute">${lab}</span></div>`; };
   let h = monthNav(m, ms, 'setPm');
-  h += `<div class="card"><div class="mute">Net Worth (senza casa)</div><div class="big amt">${eur(nw)}</div>${dl('nw', pm, pm ? 'da ' + ymName(pm) : '')}${dl('nw', ye, ye ? 'da fine ' + ye.slice(0, 4) : '')}
-  <div style="margin-top:12px" class="row"><span class="mute">Net Worth totale (con casa)</span><b>${A(nwt)}</b></div></div>`;
+  h += `<div class="card"><div class="mute">Net Worth</div><div class="big amt">${eur(nw)}</div>${dl('nw', pm, pm ? 'da ' + ymName(pm) : '')}${dl('nw', ye, ye ? 'da fine ' + ye.slice(0, 4) : '')}
+  <div style="margin-top:12px" class="row"><span><span class="mute">Net Worth totale</span><br><span class="small mute">con Immobili${hasAC ? ' e Asset Cina' : ''}</span></span><b>${A(nwt)}</b></div></div>`;
   const comp = [['liq', 'Liquidità conti', 1], ['altri', 'Altri investimenti', 1], ['pac_val', 'Titoli (controvalore)', 1], ['pac_liq', 'Liquidità dei PAC', 1], ['tfr_netto', 'TFR netto (stima)', 1], ['debiti', 'Debiti', -1]];
   h += `<div class="card"><h2>Da cosa è fatto</h2>${comp.map(([k, n, s]) => `<div class="row" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>${n}</span><span>${A(s * (rv(k, m) || 0), s < 0 ? 'out-c' : '')}</span></div>`).join('')}
   <div class="row" style="padding:6px 0"><b>Net Worth</b><b>${A(nw)}</b></div>
-  <div class="row mute small"><span>+ Immobili</span>${A(rv('immobili', m))}</div></div>`;
+  <div class="row" style="padding:5px 0;border-top:1px solid var(--line)"><span>+ Immobili</span>${A(rv('immobili', m))}</div>
+  ${hasAC ? `<div class="row" style="padding:5px 0;border-top:1px solid var(--line);align-items:flex-start"><span>+ Asset Cina</span><span style="text-align:right">${A(rv('asset_cina', m))}${yuanAC ? `<br><span class="mute small">¥ <span class="amt">${NF2.format(yuanAC)}</span></span>` : ''}</span></div>` : ''}
+  <div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><b>Net Worth totale</b><b>${A(nwt)}</b></div></div>`;
+  h += depCard(m);
   // investimenti
   const val = rv('pac_val', m) || 0, paid = rv('pac_paid', m) || 0;
   const tits = [];
@@ -860,7 +924,7 @@ function patView() {
       <div class="small ${t.pxm === 1 ? 'mute' : ''}" ${t.pxm === 1 ? '' : 'style="color:var(--warn)"'}>${t.pxm === 1 ? 'Prezzo del ' + dShort(t.pxd) : 'Prezzo di acquisto del ' + dShort(t.pxd) + ': aggiungi il prezzo di fine mese nella scheda Titoli'}</div></div>`).join('') : ''}</div>`;
   }
   // conti
-  const mi = MI[m], secs = ['Liquidità', 'Altri investimenti', 'Debiti', 'Immobili'];
+  const secs = ['Liquidità', 'Altri investimenti', 'Debiti', 'Immobili', 'Asset Cina'];
   const voci = D.saldi.filter(s => s.x[mi] != null);
   const others = [...new Set(voci.map(s => s.s))].filter(s => !secs.includes(s));
   h += `<div class="card"><h2>Conti e voci</h2><div class="mute small">Valori della scheda Saldi a fine ${ymName(m)}, in euro.</div>
@@ -869,6 +933,22 @@ function patView() {
   h += `<div class="mute small" style="text-align:center">Tutti i numeri sono calcolati nel foglio (schede Riepilogo e Calcoli PAC).</div>`;
   return h;
 }
+
+/** Conti deposito in Patrimonio: rendimento netto annuo, saldo, versato e interessi per conto. */
+const pct2 = x => (x == null || isNaN(x)) ? '—' : (x * 100).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+function depList() { const l = []; for (let k = 1; k <= 4; k++) { const r = RM['dep' + k + '_saldo']; if (r) l.push({ k, n: r.v.split(' · ')[0] }); } return l; }
+function depCard(m) {
+  const deps = depList().map(d => { const g = x => rv('dep' + d.k + '_' + x, m); return Object.assign(d, { s: g('saldo'), p: g('pct'), ve: g('versato'), gu: g('guad'), mv: g('vers'), mp: g('prel'), mn: g('netti'), df: g('diff') }); })
+    .filter(d => d.s != null || d.ve || d.gu);
+  if (!deps.length) return '';
+  const mese = d => { const a = []; if (d.mv) a.push('versati ' + A(d.mv)); if (d.mp) a.push('prelevati ' + A(d.mp)); if (d.mn) a.push('interessi netti ' + A(d.mn)); return a.length ? `<div class="small mute">Nel mese: ${a.join(', ')}</div>` : ''; };
+  return `<div class="card"><h2>Conti deposito</h2><div class="mute small">Rendimento netto annuo: interessi netti degli ultimi 12 mesi ÷ saldo medio. Tocca un conto per il grafico.</div>
+  <div class="g2">${deps.map(d => `<button class="dep" onclick="andOpen(['r:dep${d.k}_saldo','r:dep${d.k}_versato'])"><b>${esc(d.n)}</b><div class="r">${pct2(d.p)}</div>
+    <div class="small mute">Saldo ${A(d.s)}</div><div class="small mute">Versato netto ${A(d.ve)}</div><div class="small mute">Interessi netti da sempre ${A(d.gu)}</div>
+    ${d.p == null ? '<div class="small mute">Il rendimento compare dopo 12 mesi di saldi.</div>' : ''}${mese(d)}
+    ${d.df != null && Math.abs(d.df) > 0.005 ? `<div class="small" style="color:var(--warn)">Il saldo non torna di ${A(d.df)}: controlla la scheda Conti deposito.</div>` : ''}</button>`).join('')}</div></div>`;
+}
+function andOpen(ids) { applyFav({ ids }, true); AND.touched = true; andSave(); go('and'); }
 
 /* ================= Andamento ================= */
 const PCOL = ['var(--s1)', 'var(--s2)', 'var(--s3)'];
@@ -889,9 +969,9 @@ function catalog() {
   const FLOW = ['Entrate', 'Uscite', 'Saving', 'Uscite per gruppo', 'Uscite per categoria', 'Entrate per categoria', 'Trasferimenti per categoria'];
   const RATIO = { saving_pct: 'r:saving', agos_pct: 'r:agos_saving' };
   D.riep.forEach(r => {
-    if (/^saldi_ok$|_pxd$|_pxm$/.test(r.k)) return;
+    if (/^saldi_ok$|_pxd$|_pxm$|_diff$|^dep_diff_n$/.test(r.k)) return;
     const u = /_pct$/.test(r.k) ? 'pct' : /_qty$/.test(r.k) ? 'qty' : /_px$/.test(r.k) ? 'px' : 'eur';
-    const a = u === 'pct' ? (RATIO[r.k] ? 'ratio' : 'last') : FLOW.includes(r.s) ? 'sum' : 'last';
+    const a = u === 'pct' ? (RATIO[r.k] ? 'ratio' : 'last') : (FLOW.includes(r.s) || /^dep\d_(vers|prel|lordi|rit|bollo|netti)$|^dep_netti$/.test(r.k)) ? 'sum' : 'last';
     c.push({ id: 'r:' + r.k, name: r.v, path: pathOf(r).join(' › '), u, x: r.x, a, num: RATIO[r.k], den: 'r:entrate' });
   });
   (D.bpx || []).forEach(b => c.push({ id: 'b:' + b.k, name: 'Busta paga ' + b.p + ' · ' + b.f, path: 'Buste paga › ' + b.p + ' › ' + b.f, u: b.u, x: b.x,
@@ -901,10 +981,17 @@ function catalog() {
   return c;
 }
 const fold = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}% ]/gu, ' ');
-const SUGG = [{ name: 'Entrate e uscite', ids: ['r:entrate', 'r:uscite'] }, { name: 'Net Worth', ids: ['r:nw', 'r:nw_tot'] }, { name: 'Saving %', ids: ['r:saving_pct'] }, { name: 'Uscite per gruppo', ids: ['r:grp1', 'r:grp2', 'r:grp3'] }];
+const SUGG0 = [{ name: 'Entrate e uscite', ids: ['r:entrate', 'r:uscite'] }, { name: 'Net Worth', ids: ['r:nw', 'r:nw_tot'] }, { name: 'Saving %', ids: ['r:saving_pct'] }, { name: 'Uscite per gruppo', ids: ['r:grp1', 'r:grp2', 'r:grp3'] }];
+let SUGG = SUGG0;
+function suggs() {
+  const deps = depList();
+  return SUGG0.concat(deps.map(d => ({ name: d.n + ': saldo e versato', ids: ['r:dep' + d.k + '_saldo', 'r:dep' + d.k + '_versato'] })),
+    deps.length ? [{ name: 'Rendimento conti deposito', ids: deps.slice(0, 3).map(d => 'r:dep' + d.k + '_pct') }] : []);
+}
 function andSave() { store.set('and', AND); }
 function andView() {
   const cat = catalog(), favs = store.get('fav', []);
+  SUGG = suggs();
   AND.sel = AND.sel.filter(s => cat.some(c => c.id === s.id));
   if (!AND.sel.length && !AND.touched) applyFav(SUGG[0], true);
   const sel = AND.sel.map(s => Object.assign({}, cat.find(c => c.id === s.id), { slot: s.slot }));
@@ -952,9 +1039,9 @@ function saveFav() {
   store.set('fav', favs); toast('Vista salvata su questo dispositivo'); render();
 }
 function delFav(i) { const f = store.get('fav', []); f.splice(i, 1); store.set('fav', f); render(); }
-function fmtU(u, v) { if (v == null) return '—'; return u === 'pct' ? pct(v) : u === 'eur' ? eur(v) : NF4.format(v); }
-function fmtAxis(u, v) {
-  if (u === 'pct') return Math.round(v * 100) + '%';
+function fmtU(u, v) { if (v == null) return '—'; return u === 'pct' ? (Math.abs(v) < 0.1 ? pct2(v) : pct(v)) : u === 'eur' ? eur(v) : NF4.format(v); }
+function fmtAxis(u, v, step) {
+  if (u === 'pct') { const d = step ? Math.min(2, Math.max(0, -Math.floor(Math.log10(step * 100) + 1e-9))) : 0; return (v * 100).toLocaleString('it-IT', { minimumFractionDigits: d, maximumFractionDigits: d }) + '%'; }
   const a = Math.abs(v);
   if (u === 'eur' && a >= 1e6) return (v / 1e6).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' Mln';
   if (u === 'eur' && a >= 1e4) return Math.round(v / 1e3) + 'k';
@@ -1011,7 +1098,7 @@ function drawChart() {
   const W = Math.max(280, box.clientWidth || 320), H = 230, pl = 46, pr = 12, pt = 10, pb = 24;
   const n = XL.length, X = i => pl + (n === 1 ? (W - pl - pr) / 2 : i * (W - pl - pr) / (n - 1)), Y = v => pt + (tk.b - v) / (tk.b - tk.a) * (H - pt - pb);
   let g = '';
-  tk.t.forEach(v => { g += `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)" stroke-width="1"/><text x="${pl - 6}" y="${Y(v) + 4}" text-anchor="end">${fmtAxis(u, v)}</text>`; });
+  tk.t.forEach(v => { g += `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)" stroke-width="1"/><text x="${pl - 6}" y="${Y(v) + 4}" text-anchor="end">${fmtAxis(u, v, tk.t.length > 1 ? tk.t[1] - tk.t[0] : 0)}</text>`; });
   const every = Math.max(1, Math.ceil(n / 6));
   XL.forEach((m, i) => { if ((n - 1 - i) % every === 0) g += `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${m}</text>`; });
   S.forEach(({ s, v }) => {
@@ -1101,7 +1188,7 @@ function openSettings() {
   <h3>${CFG ? 'Ricollega (codice nuovo)' : 'Collega al foglio'}</h3>${connectView(false)}
   ${CFG ? `<button class="btn d w" onclick="if(this.dataset.s){unlink()}else{this.dataset.s=1;this.textContent='Tocca di nuovo per scollegare'}">Scollega questo dispositivo</button>` : ''}
   <h3>App</h3><button class="btn g w" onclick="updateApp()">Aggiorna l'app all'ultima versione</button>
-  <div class="mute small" style="margin-top:12px">FinFam 2.1 · i dati restano nel vostro foglio Google. Su questo dispositivo restano solo il collegamento, una copia degli ultimi dati letti e le viste salvate di Andamento.</div>`;
+  <div class="mute small" style="margin-top:12px">FinFam 2.2 · i dati restano nel vostro foglio Google. Su questo dispositivo restano solo il collegamento, una copia degli ultimi dati letti e le viste salvate di Andamento.</div>`;
   $('#ov').classList.add('open');
 }
 function unlink() { localStorage.removeItem('ff2.cfg'); localStorage.removeItem('ff2.cache'); CFG = null; D = null; MOVC = {}; $('#ov').classList.remove('open'); render(); }

@@ -1,6 +1,6 @@
 /** @OnlyCurrentDoc */
 /**
- * FinFam 2.0 · script del foglio "FinFam DB"
+ * FinFam 2.2 · script del foglio "FinFam DB"
  *
  * Come si installa (dettagli nella guida):
  *  1. Nel foglio: Estensioni > Apps Script. Cancella tutto il contenuto di Codice.gs e incolla questo file. Salva.
@@ -12,11 +12,11 @@
  * Lo script legge e scrive solo questo foglio.
  */
 
-const FF_VER = '2.1.0';
-const FOGLIO_VER = 2;        // versione delle note e dei controlli messi da "Aggiorna il foglio"
+const FF_VER = '2.2.0';
+const FOGLIO_VER = 3;        // versione delle note e dei controlli messi da "Aggiorna il foglio"
 const SH = {
   MOV: 'Movimenti', CAT: 'Categorie', REG: 'Regole', BP: 'Buste paga', SALDI: 'Saldi',
-  TIT: 'Titoli', INV: 'Investimenti', IMP: 'Impostazioni', RIEP: 'Riepilogo', CTRL: 'Controlli'
+  TIT: 'Titoli', INV: 'Investimenti', IMP: 'Impostazioni', RIEP: 'Riepilogo', CTRL: 'Controlli', CD: 'Conti deposito', RA: 'Riepilogo annuale'
 };
 const MC0 = 7;              // colonna G = primo mese in Saldi, Titoli, Riepilogo
 const SALDI_R0 = 3;         // prima voce dei Saldi (riga 2 = cambio RMB)
@@ -32,7 +32,8 @@ const LISTE = {
   'Movimenti': { r0: 2, n: 20000, c: { 2: ['Spesa', 'Entrata', 'Trasferimento'], 3: 'Categorie!B2:B81' } },
   'Buste paga': { r0: 2, n: 3000, c: { 2: 'Impostazioni!B2:B3', 3: ['Mensile', 'Tredicesima', 'Quattordicesima', 'Liquidazione TFR', 'Altro'] } },
   'Investimenti': { r0: 2, n: 3000, c: { 2: 'Titoli!A2:A21', 4: 'Impostazioni!B4:B6', 5: ['Acquisto', 'Vendita', 'Cedola', 'Bonifico', 'Prelievo', 'Tasse', 'Commissioni', 'Altra FEE'], 11: ['Sì', 'No'] } },
-  'Saldi': { r0: 3, n: 298, c: { 1: ['Liquidità', 'Altri investimenti', 'Debiti', 'Immobili'], 3: ['EUR', 'RMB'] } },
+  'Saldi': { r0: 3, n: 298, c: { 1: ['Liquidità', 'Altri investimenti', 'Debiti', 'Immobili', 'Asset Cina'], 3: ['EUR', 'RMB'] } },
+  'Conti deposito': { r0: 2, n: 999, c: { 2: 'Impostazioni!B26:B29' } },
   'Titoli': { r0: 2, n: 20, c: { 4: ['ETF', 'BTP', 'Obbligazione', 'Azione', 'Altro'], 5: ['Sì', 'No'] } },
   'Categorie': { r0: 2, n: 80, c: { 3: ['Spesa', 'Entrata', 'Trasferimento'], 4: ['Sì', 'No'] } },
   'Regole': { r0: 2, n: 499, c: { 2: 'Categorie!B2:B81' } }
@@ -40,6 +41,7 @@ const LISTE = {
 const FMT_DATA = 'dd/MM/yyyy';
 const INV_N = 3000, BP_N = 3000;   // ultime righe di Investimenti e Buste paga contate dal foglio
 const BP_NCOL = 17;
+const NDEP = 4, DEP_R0 = 26, CD_N = 1000;   // conti deposito: nomi in Impostazioni B26..B29, righe 2..1000 della scheda
 /** Controlli che segnalano dati ancora da inserire per il mese scorso (gli altri sono errori veri). */
 const CTRL_MANCANTI = /^(Busta paga del mese mancante|Saldi del mese vuoti|Cambio RMB del mese mancante|Titoli posseduti senza prezzo del mese)/;
 const GIORNO_MANCANTI = 16;  // i "mancanti" del mese scorso compaiono nell'app da questo giorno del mese
@@ -81,7 +83,7 @@ function onEdit(e) {
     const sh = e.range.getSheet(), name = sh.getName();
     // un incolla normale (Ctrl+V) cancella i menu a tendina delle celle: li rimetto sulle righe toccate
     if (LISTE[name]) convalida_(sh, e.range.getRow(), e.range.getLastRow());
-    if (name !== SH.MOV && name !== SH.BP && name !== SH.INV) return;
+    if (name !== SH.MOV && name !== SH.BP && name !== SH.INV && name !== SH.CD) return;
     const r0 = Math.max(2, e.range.getRow()), r1 = e.range.getLastRow();
     if (r1 < r0 || r1 - r0 > 5000) return;
     const chiuso = mesiChiusi_();
@@ -317,7 +319,8 @@ function riparaFormule() {
   const ui = SpreadsheetApp.getUi();
   try {
     const n = ripara_();
-    ui.alert('Ripara le formule', 'Formule rimesse in Investimenti (colonne N–Q, ' + n[0] + ' righe) e in Buste paga (colonna Q, ' + n[1] + ' righe). I dati che hai scritto non sono stati toccati.', ui.ButtonSet.OK);
+    ui.alert('Ripara le formule', 'Formule rimesse in Investimenti (colonne N–Q, ' + n[0] + ' righe), in Buste paga (colonna Q, ' + n[1] + ' righe)' +
+      (n[2] ? ' e in Conti deposito (colonna I, ' + n[2] + ' righe)' : '') + '. I dati che hai scritto non sono stati toccati.', ui.ButtonSet.OK);
   } catch (e) {
     ui.alert('Ripara le formule', String(e.message || e), ui.ButtonSet.OK);
   }
@@ -330,6 +333,9 @@ function ripara_() {
     throw new Error('Nella scheda Investimenti le colonne N–Q non hanno le intestazioni attese (Fattore prezzo … Δ Liquidità PAC). Forse è stata inserita o tolta una colonna: non tocco niente.');
   if (String(bp.getRange(1, 17).getValue()).trim() !== '% trattenute')
     throw new Error('Nella scheda Buste paga la colonna Q non si chiama "% trattenute". Forse è stata inserita o tolta una colonna: non tocco niente.');
+  const cd = SpreadsheetApp.getActive().getSheetByName(SH.CD);
+  if (cd && String(cd.getRange(1, 9).getValue()).trim() !== 'Interessi netti €')
+    throw new Error('Nella scheda Conti deposito la colonna I non si chiama "Interessi netti €". Forse è stata inserita o tolta una colonna: non tocco niente.');
   const ni = Math.min(INV_N, iv.getMaxRows()) - 1, nb = Math.min(BP_N, bp.getMaxRows()) - 1;
   const fi = [], fb = [];
   for (let r = 2; r <= ni + 1; r++) {
@@ -344,7 +350,14 @@ function ripara_() {
   for (let r = 2; r <= nb + 1; r++) fb.push(['=IF(AND(E' + r + '<>"",N(G' + r + ')>0),1-E' + r + '/G' + r + ',"")']);
   if (ni > 0) iv.getRange(2, 14, ni, 4).setFormulas(fi);
   if (nb > 0) bp.getRange(2, 17, nb, 1).setFormulas(fb);
-  return [ni, nb];
+  let nc = 0;
+  if (cd) {
+    nc = Math.min(CD_N, cd.getMaxRows()) - 1;
+    const fc = [];
+    for (let r = 2; r <= nc + 1; r++) fc.push(['=IF(AND(E' + r + '="",F' + r + '="",G' + r + '=""),"",N(E' + r + ')-N(F' + r + ')-N(G' + r + '))']);
+    if (nc > 0) cd.getRange(2, 9, nc, 1).setFormulas(fc);
+  }
+  return [ni, nb, nc];
 }
 
 /** Controlli aggiunti dopo la prima versione del foglio: [nome, formula, cosa fare]. */
@@ -357,11 +370,21 @@ const CTRL_NUOVI = [
     'La colonna N è stata sovrascritta o non torna con la colonna E della scheda Titoli: menu FinFam > Ripara le formule. Per i BTP la quantità è il valore nominale (es. 5000).'],
   ['Formule rotte in Investimenti o Buste paga',
     '=SUMPRODUCT(ISERROR(Investimenti!$N$2:$Q$3000)*1)+SUMPRODUCT(ISERROR(\'Buste paga\'!$Q$2:$Q$3000)*1)',
-    'Di solito dopo un Taglia/Incolla: menu FinFam > Ripara le formule.']
+    'Di solito dopo un Taglia/Incolla: menu FinFam > Ripara le formule.'],
+  // 2.2
+  ['Conti deposito: righe senza mese o con conto non in elenco',
+    "=SUMPRODUCT(('Conti deposito'!$B$2:$B$1000<>\"\")*(COUNTIF(Impostazioni!$B$26:$B$29,'Conti deposito'!$B$2:$B$1000)=0))" +
+    "+SUMPRODUCT(((('Conti deposito'!$C$2:$C$1000<>\"\")+('Conti deposito'!$D$2:$D$1000<>\"\")+('Conti deposito'!$E$2:$E$1000<>\"\")" +
+    "+('Conti deposito'!$F$2:$F$1000<>\"\")+('Conti deposito'!$G$2:$G$1000<>\"\"))>0)*((('Conti deposito'!$A$2:$A$1000=\"\")+('Conti deposito'!$B$2:$B$1000=\"\"))>0))",
+    'Ogni riga ha il mese (es. 01/11/2026) e il conto scelto dal menu (i nomi di Impostazioni B26–B29).'],
+  ['Conti deposito: saldo che non torna',
+    x => '=IFERROR(SUMIFS(Riepilogo!$' + x.c0 + '$' + x.rowOf.dep_diff_n + ':$' + x.c1 + '$' + x.rowOf.dep_diff_n + ',Riepilogo!$' + x.c0 + '$1:$' + x.c1 + '$1,"<="&$E$1),"Formule rotte")',
+    'Nella scheda Riepilogo, righe «differenza saldo»: trova il mese diverso da 0 e confronta il saldo in Saldi con le righe in Conti deposito.']
 ];
 
-/** Aggiunge in fondo alla scheda Controlli quelli che mancano. Restituisce quanti ne ha aggiunti. */
-function nuoviControlli_() {
+/** Aggiunge in fondo alla scheda Controlli quelli che mancano. Restituisce quanti ne ha aggiunti.
+ *  x = { rowOf, c0, c1 } dal Riepilogo, per i controlli che leggono una sua riga. */
+function nuoviControlli_(x) {
   const ck = sheet_(SH.CTRL);
   const last = Math.max(2, ck.getLastRow());
   const have = {};
@@ -371,8 +394,10 @@ function nuoviControlli_() {
   let k = 0;
   CTRL_NUOVI.forEach(c => {
     if (have[c[0]]) return;
+    if (typeof c[1] === 'function' && !(x && x.rowOf && x.rowOf.dep_diff_n)) return;
     r++;
-    ck.getRange(r, 1, 1, 3).setValues([[c[0], c[1], c[2]]]);
+    const f = typeof c[1] === 'function' ? c[1](x) : c[1];
+    ck.getRange(r, 1, 1, 3).setValues([[c[0], f, c[2]]]);
     try { ck.getRange(2, 1, 1, 3).copyTo(ck.getRange(r, 1, 1, 3), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false); } catch (e) { /* solo colori */ }
     k++;
   });
@@ -392,7 +417,7 @@ const NOTE = {
     'Numero di ore di straordinario.', 'Importo dello straordinario.', 'Totale trattenute della busta.', 'Trattenute previdenziali e assistenziali.',
     'IRPEF e addizionali.', 'Arrotondamento del mese prima.', 'Arrotondamento del mese.',
     'TFR maturato nel mese: conta nel TFR. Per una liquidazione: Tipo "Liquidazione TFR" e importo negativo.', 'Formula: 1 − netto ÷ lordo. Non scriverci.'],
-  'Saldi': ['Liquidità, Altri investimenti, Debiti o Immobili: decide dove finisce la voce nel net worth.', 'Nome del conto, del debito o dell\'immobile.',
+  'Saldi': ['Liquidità, Altri investimenti, Debiti, Immobili o Asset Cina: decide dove finisce la voce. Immobili e Asset Cina restano fuori dal Net Worth e entrano nel Net Worth totale.', 'Nome del conto, del debito o dell\'immobile.',
     'EUR o RMB. Le voci in RMB vengono moltiplicate per il cambio della riga 2.', 'Primo mese in cui il conto esiste. Vuoto = da sempre.',
     'Primo mese in cui il conto non esiste più. Serve per i controlli e per FinFam > Nascondi voci chiuse.', 'Note libere.',
     'Da qui in poi: il saldo a fine mese, un mese per colonna. Debiti: il residuo da pagare (il foglio lo sottrae). Riga 2: il cambio del mese, 1 RMB = … € (1 se i valori sono già in euro).'],
@@ -407,6 +432,11 @@ const NOTE = {
     'Quanto si è mosso davvero sul conto, sempre positivo (il segno lo mette il foglio). Obbligatorio per Bonifico, Prelievo, Tasse, Commissioni e Altra FEE. Per le altre, se lo scrivi vince sul calcolo.',
     'Nota libera.', 'Formula: 0,01 per i titoli "ogni 100 nominali", altrimenti 1. Non scriverci.', 'Formula: L, oppure quantità × prezzo × fattore + commissioni.',
     'Formula: + quote acquistate, − quote vendute.', 'Formula: quanto cambia la liquidità del PAC. La somma della colonna è la liquidità del PAC: per un saldo che c\'era già, metti un Bonifico iniziale.'],
+  'Conti deposito': ['Il mese dell\'estratto: primo giorno del mese (es. 01/11/2026). Una riga per conto e per mese, solo nei mesi con movimenti o interessi.',
+    'Dal menu: i nomi di Impostazioni B26–B29, identici alle voci della scheda Saldi (il saldo si prende da lì).',
+    'Soldi messi sul conto deposito nel mese, in positivo.', 'Soldi tolti dal conto deposito nel mese, in positivo.',
+    'Interessi lordi accreditati nel mese (di solito a fine trimestre).', 'Ritenuta fiscale sugli interessi (26%), in positivo.',
+    'Imposta di bollo addebitata nel mese, in positivo.', 'Nota libera.', 'Formula: lordi − ritenute − bollo. Non scriverci.'],
   'Categorie': ['Per le spese: uno dei gruppi di Impostazioni, serve per le uscite per gruppo. Per entrate e trasferimenti è solo un\'etichetta.',
     'Il nome che compare nei menu. Cambiarlo non aggiorna i movimenti già scritti.', 'Spesa, Entrata o Trasferimento.', 'No per toglierla dai menu (anche dell\'app) tenendo lo storico.'],
   'Regole': ['Una parola o parte di parola, es. esselunga. Maiuscole e minuscole non contano. Uno spazio alla fine ("tim ") evita che trovi parole più lunghe.',
@@ -425,16 +455,202 @@ function noteColonne_() {
   return n;
 }
 
+/* ===================== 2.2: Asset Cina e Conti deposito ===================== */
+
+const FMT_PCT = '0.0%';
+const CD_HEAD = ['Mese', 'Conto', 'Versamenti €', 'Prelievi €', 'Interessi lordi €', 'Ritenute €', 'Bollo €', 'Nota', 'Interessi netti €'];
+
+/** Lettera della colonna n (1 = A). */
+function colL_(n) { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+
+/** Righe del Riepilogo aggiunte dalla 2.2, in fondo e nello stesso ordine del foglio nuovo:
+ *  [sezione, voce, chiave, come si calcola, formula, formato]. Nella formula {c} è la colonna del mese,
+ *  <<k>> la riga con chiave k nello stesso mese, <<p:k>> nel mese prima, <<s:k>> 11 mesi prima. */
+function righe22_() {
+  const SR = 'Saldi!{c}$3:{c}$300', SA = 'Saldi!$A$3:$A$300', SB = 'Saldi!$B$3:$B$300', SC = 'Saldi!$C$3:$C$300';
+  const cd = c => "'Conti deposito'!$" + c + '$2:$' + c + '$' + CD_N;
+  const saldo = sez => 'SUMIFS(' + SR + ',' + SA + ',"' + sez + '",' + SC + ',"EUR")+SUMIFS(' + SR + ',' + SA + ',"' + sez + '",' + SC + ',"RMB")*N(Saldi!{c}$2)';
+  const out = [['Patrimonio', 'Asset Cina', 'asset_cina', 'Saldi, sezione Asset Cina (fuori dal Net Worth, dentro il Net Worth totale)',
+    'IF(<<saldi_ok>>=1,' + saldo('Asset Cina') + ',"")', FMT_EUR]];
+  const mese = (col, nm) => 'SUMIFS(' + cd(col) + ',' + cd('B') + ',' + nm + ',' + cd('A') + ',">="&{c}$1,' + cd('A') + ',"<"&EDATE({c}$1,1))';
+  const fino = (col, nm) => 'SUMIFS(' + cd(col) + ',' + cd('B') + ',' + nm + ',' + cd('A') + ',"<"&EDATE({c}$1,1))';
+  for (let k = 1; k <= NDEP; k++) {
+    const nm = 'Impostazioni!$B$' + (DEP_R0 + k - 1), p = 'dep' + k;
+    const lab = t => '=IF(' + nm + '="","",' + nm + '&" · ' + t + '")';
+    const skip = 'OR(' + nm + '="",{c}$1>TODAY())';
+    const first = 'MINIFS(' + cd('A') + ',' + cd('B') + ',' + nm + ')';
+    const win = '{s}$1:{c}$1,">="&EOMONTH(' + first + ',-1)+1';
+    out.push(['Conti deposito', lab('saldo'), p + '_saldo', 'Saldo della voce con lo stesso nome nella scheda Saldi',
+      'IF(' + skip + ',"",IF(COUNTIFS(' + SB + ',' + nm + ',' + SR + ',"<>")=0,"",SUMIFS(' + SR + ',' + SB + ',' + nm + ')))', FMT_EUR]);
+    [['C', 'versamenti', 'vers'], ['D', 'prelievi', 'prel'], ['E', 'interessi lordi', 'lordi'], ['F', 'ritenute', 'rit'], ['G', 'bollo', 'bollo']].forEach(x => {
+      out.push(['Conti deposito', lab(x[1]), p + '_' + x[2], 'Scheda Conti deposito, colonna ' + x[0] + ', righe del mese', 'IF(' + skip + ',"",' + mese(x[0], nm) + ')', FMT_EUR]);
+    });
+    out.push(['Conti deposito', lab('interessi netti'), p + '_netti', 'Interessi lordi − ritenute − bollo del mese',
+      'IF(' + skip + ',"",<<' + p + '_lordi>>-<<' + p + '_rit>>-<<' + p + '_bollo>>)', FMT_EUR]);
+    out.push(['Conti deposito', lab('versato netto da sempre'), p + '_versato', 'Versamenti − prelievi fino al mese',
+      'IF(' + skip + ',"",' + fino('C', nm) + '-' + fino('D', nm) + ')', FMT_EUR]);
+    out.push(['Conti deposito', lab('interessi netti da sempre'), p + '_guad', 'Interessi lordi − ritenute − bollo fino al mese',
+      'IF(' + skip + ',"",' + fino('E', nm) + '-' + fino('F', nm) + '-' + fino('G', nm) + ')', FMT_EUR]);
+    out.push(['Conti deposito', lab('rendimento netto annuo'), p + '_pct',
+      'Interessi netti degli ultimi 12 mesi ÷ saldo medio degli stessi mesi. Vuoto finché non ci sono 12 mesi di saldi dal primo mese della scheda Conti deposito',
+      'IF(OR(' + skip + ',' + first + '=0,<<' + p + '_saldo>>=""),"",IFERROR(IF(COUNTIFS(<<s:' + p + '_saldo>>:<<' + p + '_saldo>>,">0",' + win + ')<12,"",' +
+      '12*SUM(<<s:' + p + '_netti>>:<<' + p + '_netti>>)/SUM(<<s:' + p + '_saldo>>:<<' + p + '_saldo>>)),""))', FMT_PCT]);
+    out.push(['Conti deposito', lab('differenza saldo'), p + '_diff',
+      'Saldo − (saldo del mese prima + versamenti − prelievi + interessi netti): 0 se torna. Vuoto prima della prima riga in Conti deposito',
+      'IF(OR(' + skip + ',<<' + p + '_saldo>>="",<<p:' + p + '_saldo>>="",' + first + '=0,EDATE({c}$1,1)<=' + first + '),"",' +
+      'ROUND(<<' + p + '_saldo>>-(<<p:' + p + '_saldo>>+<<' + p + '_vers>>-<<' + p + '_prel>>+<<' + p + '_netti>>),2))', FMT_EUR]);
+  }
+  const all = (f, j) => { const a = []; for (let k = 1; k <= NDEP; k++) a.push(f(k)); return a.join(j); };
+  out.push(['Conti deposito', 'Conti deposito · interessi netti', 'dep_netti', 'Interessi netti del mese, tutti i conti deposito',
+    'IF({c}$1>TODAY(),"",' + all(k => 'N(<<dep' + k + '_netti>>)', '+') + ')', FMT_EUR]);
+  out.push(['Conti deposito', 'Conti deposito · saldi che non tornano', 'dep_diff_n', 'Quanti conti deposito hanno la differenza saldo diversa da 0 nel mese',
+    'IF({c}$1>TODAY(),"",' + all(k => '(ABS(N(<<dep' + k + '_diff>>))>0.005)', '+') + ')', '0']);
+  return out;
+}
+
+/** Sostituisce i segnaposto di una formula di righe22_() per il mese j. */
+function risolvi_(t, j, cols, rowOf) {
+  const c = cols[j], s = cols[Math.max(0, j - 11)];
+  return t.replace(/<<([ps]:)?(\w+)>>/g, (m, pre, k) => {
+    const row = rowOf[k];
+    if (!row) throw new Error('Riepilogo: manca la riga con chiave ' + k);
+    if (pre === 'p:') return j ? cols[j - 1] + row : '""';
+    if (pre === 's:') return s + row;
+    return c + row;
+  }).replace(/\{c\}/g, c).replace(/\{s\}/g, s);
+}
+
+/** Crea la scheda Conti deposito se manca. true se l'ha creata. */
+function contiDeposito_() {
+  const ss = SpreadsheetApp.getActive();
+  if (ss.getSheetByName(SH.CD)) return false;
+  const iv = ss.getSheetByName(SH.INV);
+  const sh = iv ? ss.insertSheet(SH.CD, iv.getIndex()) : ss.insertSheet(SH.CD);
+  if (sh.getMaxRows() < CD_N) sh.insertRowsAfter(sh.getMaxRows(), CD_N - sh.getMaxRows());
+  sh.getRange(1, 1, 1, CD_HEAD.length).setValues([CD_HEAD]).setFontWeight('bold').setFontColor('#FFFFFF').setBackground('#0F5C5C').setWrap(true);
+  [12, 18, 12, 12, 13, 11, 10, 24, 13].forEach((w, i) => sh.setColumnWidth(i + 1, w * 7 + 10));
+  sh.setFrozenRows(1);
+  sh.setFrozenColumns(2);
+  sh.getRange(2, 1, CD_N - 1, 1).setNumberFormat(FMT_DATA);
+  sh.getRange(2, 3, CD_N - 1, 5).setNumberFormat(FMT_EUR);
+  sh.getRange(2, 9, CD_N - 1, 1).setNumberFormat(FMT_EUR).setBackground('#EEF2F2');
+  sh.setTabColor('#0F5C5C');
+  return true;
+}
+
+/** Scrive in Impostazioni (righe 25–29) i nomi dei conti deposito, presi dalle voci dei Saldi con "Santander" o "deposito".
+ *  Restituisce i nomi scritti, oppure null se c'erano già. */
+function impDep_() {
+  const im = sheet_(SH.IMP);
+  const v = im.getRange(DEP_R0 - 1, 1, NDEP + 1, 3).getValues();
+  if (String(v[0][0]).trim() === 'Conti deposito') return null;
+  if (v.some(r => r.some(x => String(x).trim() !== '')))
+    throw new Error('le righe ' + (DEP_R0 - 1) + '–' + (DEP_R0 + NDEP - 1) + ' non sono vuote: non le tocco. Spostale e rifai FinFam > Aggiorna il foglio.');
+  const sd = sheet_(SH.SALDI), last = sd.getLastRow();
+  const nomi = [];
+  if (last >= SALDI_R0) sd.getRange(SALDI_R0, 2, last - SALDI_R0 + 1, 1).getValues().forEach(r => {
+    const n = String(r[0]).trim();
+    if (/santander|deposito/i.test(n) && nomi.indexOf(n) < 0 && nomi.length < NDEP) nomi.push(n);
+  });
+  const rows = [['Conti deposito', '', 'Nome identico alla voce della scheda Saldi: il saldo si prende da lì.']];
+  for (let i = 0; i < NDEP; i++) rows.push(['Conto deposito ' + (i + 1), nomi[i] || '', '']);
+  im.getRange(DEP_R0 - 1, 1, NDEP + 1, 3).setValues(rows);
+  im.getRange(DEP_R0 - 1, 1).setFontWeight('bold');
+  im.getRange(DEP_R0 - 1, 3).setFontStyle('italic').setFontColor('#6B7280');
+  return nomi;
+}
+
+/** Riepilogo 2.2: aggiunge le righe che mancano, toglie "(con casa)/(senza casa)" e mette Asset Cina nel Net Worth totale.
+ *  Restituisce { n: righe aggiunte, rowOf, cols, c0, c1 }. */
+function riepilogo22_() {
+  const rp = sheet_(SH.RIEP);
+  const head = rp.getRange(1, MC0, 1, rp.getLastColumn() - MC0 + 1).getValues()[0];
+  let nM = 0;
+  while (nM < head.length && head[nM] instanceof Date) nM++;
+  if (!nM) throw new Error('nel Riepilogo non trovo i mesi nella riga 1: non tocco niente.');
+  const cols = [];
+  for (let j = 0; j < nM; j++) cols.push(colL_(MC0 + j));
+  const last = rp.getLastRow();
+  const keys = rp.getRange(1, 3, last, 1).getValues().map(r => String(r[0]).trim());
+  const rowOf = {};
+  let lastKey = 1;
+  keys.forEach((k, i) => { if (i && k) { rowOf[k] = i + 1; lastKey = i + 1; } });
+  ['saldi_ok', 'nw', 'nw_tot', 'immobili'].forEach(k => { if (!rowOf[k]) throw new Error('nel Riepilogo manca la riga con chiave ' + k + ': non tocco niente.'); });
+  const nuove = righe22_().filter(x => !rowOf[x[2]]);
+  let r = lastKey;
+  nuove.forEach(x => { rowOf[x[2]] = ++r; });
+  if (r > rp.getMaxRows()) rp.insertRowsAfter(rp.getMaxRows(), r - rp.getMaxRows());
+  nuove.forEach(x => {
+    const rr = rowOf[x[2]];
+    try { rp.getRange(rowOf.immobili, 1, 1, MC0 - 1 + nM).copyTo(rp.getRange(rr, 1, 1, MC0 - 1 + nM), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false); } catch (e) { /* solo formato */ }
+    rp.getRange(rr, 1, 1, 4).setValues([[x[0], x[1], x[2], x[3]]]);
+    rp.getRange(rr, MC0, 1, nM).setFormulas([cols.map((c, j) => '=' + risolvi_(x[4], j, cols, rowOf))]).setNumberFormat(x[5]);
+  });
+  rp.getRange(rowOf.nw, 2).setValue('Net Worth');
+  rp.getRange(rowOf.nw, 4).setValue('Liquidità conti + altri investimenti + titoli + liquidità PAC + TFR netto − debiti (senza Immobili e Asset Cina)');
+  rp.getRange(rowOf.nw_tot, 2).setValue('Net Worth totale');
+  rp.getRange(rowOf.nw_tot, 4).setValue('Net Worth + Immobili + Asset Cina');
+  rp.getRange(rowOf.nw_tot, MC0, 1, nM).setFormulas([cols.map(c =>
+    '=IF(' + c + rowOf.saldi_ok + '=1,' + c + rowOf.nw + '+' + c + rowOf.immobili + '+' + c + rowOf.asset_cina + ',"")')]);
+  return { n: nuove.length, rowOf: rowOf, cols: cols, c0: cols[0], c1: cols[nM - 1] };
+}
+
+/** Riepilogo annuale 2.2: aggiunge Asset Cina e gli interessi netti dei conti deposito. Restituisce quante righe ha aggiunto. */
+function annuale22_(x) {
+  const ra = SpreadsheetApp.getActive().getSheetByName(SH.RA);
+  if (!ra) return 0;
+  const last = Math.max(2, ra.getLastRow());
+  const v = ra.getRange(1, 1, last, 2).getValues();
+  const have = {};
+  let lastKey = 1, noteR = 0;
+  v.forEach((r, i) => {
+    const k = String(r[1]).trim();
+    if (i && k) { have[k] = i + 1; lastKey = i + 1; }
+    if (/^Flussi \(/.test(String(r[0]))) noteR = i + 1;
+  });
+  const add = [['asset_cina', 'stock'], ['dep_netti', 'flow']].filter(a => !have[a[0]]);
+  if (!add.length) return 0;
+  const years = ra.getRange(1, 3, 1, Math.max(1, ra.getLastColumn() - 2)).getValues()[0].filter(y => typeof y === 'number');
+  const note = noteR ? String(v[noteR - 1][0]) : '';
+  if (noteR) ra.getRange(noteR, 1).setValue('');
+  const H = 'Riepilogo!$' + x.c0 + '$1:$' + x.c1 + '$1';
+  const R = r => 'Riepilogo!$' + x.c0 + '$' + r + ':$' + x.c1 + '$' + r;
+  const ok = x.rowOf.saldi_ok;
+  add.forEach((a, i) => {
+    const rr = lastKey + 1 + i, r = x.rowOf[a[0]];
+    if (have.immobili) try { ra.getRange(have.immobili, 1, 1, 2 + years.length).copyTo(ra.getRange(rr, 1, 1, 2 + years.length), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false); } catch (e) { /* solo formato */ }
+    ra.getRange(rr, 1, 1, 2).setValues([['=Riepilogo!$B$' + r, a[0]]]);
+    ra.getRange(rr, 3, 1, years.length).setFormulas([years.map(y => a[1] === 'flow'
+      ? '=SUMIFS(' + R(r) + ',' + H + ',">="&DATE(' + y + ',1,1),' + H + ',"<"&DATE(' + (y + 1) + ',1,1))'
+      : '=IFERROR(INDEX(' + R(r) + ',MATCH(MAXIFS(' + H + ',' + R(ok) + ',1,' + H + ',">="&DATE(' + y + ',1,1),' + H + ',"<"&DATE(' + (y + 1) + ',1,1)),' + H + ',0)),"")')]).setNumberFormat(FMT_EUR);
+  });
+  if (note) ra.getRange(lastKey + add.length + 2, 1).setValue(note).setFontStyle('italic').setFontColor('#6B7280');
+  return add.length;
+}
+
 /** Da usare una volta dopo aver incollato una nuova versione dello script. Non tocca i dati. */
 function aggiornaFoglio() {
   const ui = SpreadsheetApp.getUi();
   const fatto = [];
+  let ok = true, x = null;
+  try { if (contiDeposito_()) fatto.push('Nuova scheda Conti deposito (dopo Investimenti): una riga per conto e per mese.'); } catch (e) { ok = false; fatto.push('Scheda Conti deposito: non riuscito (' + e.message + ').'); }
+  try {
+    const nomi = impDep_();
+    if (nomi) fatto.push(nomi.length ? 'Impostazioni B26–B29, nomi dei conti deposito presi dai Saldi: ' + nomi.join(', ') + '. Se non sono giusti, cambiali lì (devono essere identici alle voci dei Saldi).'
+      : 'Impostazioni B26–B29: scrivi i nomi dei conti deposito, identici alle voci dei Saldi.');
+  } catch (e) { fatto.push('Impostazioni: ' + e.message); }
+  try {
+    x = riepilogo22_();
+    fatto.push('Riepilogo: Net Worth e Net Worth totale senza "(con casa)/(senza casa)"; il totale ora comprende Asset Cina' + (x.n ? '; aggiunte ' + x.n + ' righe (Asset Cina e conti deposito).' : '.'));
+  } catch (e) { ok = false; fatto.push('Riepilogo: non riuscito (' + e.message + ').'); }
+  if (x) try { const k = annuale22_(x); if (k) fatto.push('Riepilogo annuale: aggiunti Asset Cina e interessi dei conti deposito.'); } catch (e) { fatto.push('Riepilogo annuale: non riuscito (' + e.message + ').'); }
   try { noteColonne_(); fatto.push('Note sulle intestazioni delle colonne: passa il mouse (o tocca) sull\'intestazione per leggere cosa scrivere.'); } catch (e) { fatto.push('Note: non riuscito (' + e.message + ').'); }
-  try { const k = nuoviControlli_(); fatto.push(k ? 'Scheda Controlli: aggiunti ' + k + ' controlli sugli investimenti.' : 'Scheda Controlli: già aggiornata.'); } catch (e) { fatto.push('Controlli: non riuscito (' + e.message + ').'); }
-  try { ripara_(); fatto.push('Formule delle colonne grigie rimesse (Investimenti N–Q, Buste paga Q).'); } catch (e) { fatto.push('Formule: ' + e.message); }
-  try { Object.keys(LISTE).forEach(n => { const sh = SpreadsheetApp.getActive().getSheetByName(n); if (sh) convalida_(sh, 1, sh.getMaxRows()); }); fatto.push('Menu a tendina rimessi.'); } catch (e) { /* niente */ }
-  PropertiesService.getScriptProperties().setProperty('FINFAM_FOGLIO', String(FOGLIO_VER));
-  ui.alert('Aggiorna il foglio', 'Foglio aggiornato alla versione ' + FF_VER + '. I tuoi dati non sono stati toccati.\n\n• ' + fatto.join('\n• '), ui.ButtonSet.OK);
+  try { const k = nuoviControlli_(x); fatto.push(k ? 'Scheda Controlli: aggiunti ' + k + ' controlli.' : 'Scheda Controlli: già aggiornata.'); } catch (e) { fatto.push('Controlli: non riuscito (' + e.message + ').'); }
+  try { ripara_(); fatto.push('Formule delle colonne grigie rimesse (Investimenti N–Q, Buste paga Q, Conti deposito I).'); } catch (e) { fatto.push('Formule: ' + e.message); }
+  try { Object.keys(LISTE).forEach(n => { const sh = SpreadsheetApp.getActive().getSheetByName(n); if (sh) convalida_(sh, 1, sh.getMaxRows()); }); fatto.push('Menu a tendina rimessi (in Saldi, colonna A, c\'è anche Asset Cina).'); } catch (e) { /* niente */ }
+  if (ok) PropertiesService.getScriptProperties().setProperty('FINFAM_FOGLIO', String(FOGLIO_VER));
+  ui.alert('Aggiorna il foglio', (ok ? 'Foglio aggiornato alla versione ' + FF_VER + '. I tuoi dati non sono stati toccati.'
+    : 'Aggiornamento NON completato: i tuoi dati non sono stati toccati, ma l\'app continuerà a chiedere di aggiornare. Scrivimi cosa dice qui sotto.') + '\n\n• ' + fatto.join('\n• '), ui.ButtonSet.OK);
 }
 
 /* ===================== collegamento con l'app ===================== */
@@ -542,12 +758,13 @@ function stato_(req) {
   const curYm = ym_(new Date());
   const ms = (req.ms && req.ms.length) ? req.ms : [curYm, ymAdd_(curYm, -1)];
   // Impostazioni
-  const imp = sheet_(SH.IMP).getRange(1, 1, 21, 2).getValues();
+  const imp = sheet_(SH.IMP).getRange(1, 1, DEP_R0 + NDEP - 1, 2).getValues();
   const s = r => String(imp[r - 1][1] === null ? '' : imp[r - 1][1]).trim();
   const settings = {
     p1: s(2), p2: s(3),
     pac: [s(4), s(5), s(6)].filter(x => x),
-    gruppi: [14, 15, 16, 17, 18, 19, 20, 21].map(s).filter(x => x)
+    gruppi: [14, 15, 16, 17, 18, 19, 20, 21].map(s).filter(x => x),
+    dep: [26, 27, 28, 29].map(s).filter(x => x)
   };
   // Categorie e regole
   const cv = sheet_(SH.CAT).getDataRange().getValues().slice(1)
