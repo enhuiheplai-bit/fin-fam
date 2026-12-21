@@ -12,7 +12,8 @@
  * Lo script legge e scrive solo questo foglio.
  */
 
-const FF_VER = '2.0.0';
+const FF_VER = '2.1.0';
+const FOGLIO_VER = 2;        // versione delle note e dei controlli messi da "Aggiorna il foglio"
 const SH = {
   MOV: 'Movimenti', CAT: 'Categorie', REG: 'Regole', BP: 'Buste paga', SALDI: 'Saldi',
   TIT: 'Titoli', INV: 'Investimenti', IMP: 'Impostazioni', RIEP: 'Riepilogo', CTRL: 'Controlli'
@@ -26,7 +27,22 @@ const PROT_DESC = 'FinFam: mesi chiusi';
 const FLAG = 'da controllare';
 const TIPI = ['Spesa', 'Entrata', 'Trasferimento'];
 const FMT_EUR = '#,##0.00 "€"';
+/** Menu a tendina di ogni scheda: riga iniziale, numero di righe, colonna -> elenco di voci o intervallo. */
+const LISTE = {
+  'Movimenti': { r0: 2, n: 20000, c: { 2: ['Spesa', 'Entrata', 'Trasferimento'], 3: 'Categorie!B2:B81' } },
+  'Buste paga': { r0: 2, n: 3000, c: { 2: 'Impostazioni!B2:B3', 3: ['Mensile', 'Tredicesima', 'Quattordicesima', 'Liquidazione TFR', 'Altro'] } },
+  'Investimenti': { r0: 2, n: 3000, c: { 2: 'Titoli!A2:A21', 4: 'Impostazioni!B4:B6', 5: ['Acquisto', 'Vendita', 'Cedola', 'Bonifico', 'Prelievo', 'Tasse', 'Commissioni', 'Altra FEE'], 11: ['Sì', 'No'] } },
+  'Saldi': { r0: 3, n: 298, c: { 1: ['Liquidità', 'Altri investimenti', 'Debiti', 'Immobili'], 3: ['EUR', 'RMB'] } },
+  'Titoli': { r0: 2, n: 20, c: { 4: ['ETF', 'BTP', 'Obbligazione', 'Azione', 'Altro'], 5: ['Sì', 'No'] } },
+  'Categorie': { r0: 2, n: 80, c: { 3: ['Spesa', 'Entrata', 'Trasferimento'], 4: ['Sì', 'No'] } },
+  'Regole': { r0: 2, n: 499, c: { 2: 'Categorie!B2:B81' } }
+};
 const FMT_DATA = 'dd/MM/yyyy';
+const INV_N = 3000, BP_N = 3000;   // ultime righe di Investimenti e Buste paga contate dal foglio
+const BP_NCOL = 17;
+/** Controlli che segnalano dati ancora da inserire per il mese scorso (gli altri sono errori veri). */
+const CTRL_MANCANTI = /^(Busta paga del mese mancante|Saldi del mese vuoti|Cambio RMB del mese mancante|Titoli posseduti senza prezzo del mese)/;
+const GIORNO_MANCANTI = 16;  // i "mancanti" del mese scorso compaiono nell'app da questo giorno del mese
 
 /* ============================== menu ============================== */
 
@@ -39,13 +55,22 @@ function onOpen() {
     .addItem('Proponi categorie (righe senza categoria)', 'proponiCategorie')
     .addItem('Conferma tutte le categorie proposte', 'confermaProposte')
     .addItem('Cerca possibili doppioni', 'cercaDoppioni')
+    .addItem('Ripristina i menu a tendina', 'ripristinaTendine')
+    .addItem('Ripara le formule (colonne grigie)', 'riparaFormule')
     .addSeparator()
     .addItem('Nascondi voci chiuse nei Saldi', 'nascondiChiuse')
     .addItem('Mostra tutte le voci dei Saldi', 'mostraTutte')
     .addSeparator()
     .addItem("Collega l'app", 'collegaApp')
     .addItem('Cambia chiave (scollega tutti i dispositivi)', 'nuovaChiave')
+    .addSeparator()
+    .addItem('Aggiorna il foglio (dopo un aggiornamento dello script)', 'aggiornaFoglio')
     .addToUi();
+  try {
+    if (Number(PropertiesService.getScriptProperties().getProperty('FINFAM_FOGLIO') || 0) < FOGLIO_VER) {
+      SpreadsheetApp.getActive().toast('Lo script è stato aggiornato: usa una volta il menu FinFam > Aggiorna il foglio.', 'FinFam ' + FF_VER, 15);
+    }
+  } catch (e) { /* niente */ }
 }
 
 /** Quando incolli o scrivi in Movimenti: propone la categoria dove manca
@@ -54,6 +79,8 @@ function onEdit(e) {
   try {
     if (!e || !e.range) return;
     const sh = e.range.getSheet(), name = sh.getName();
+    // un incolla normale (Ctrl+V) cancella i menu a tendina delle celle: li rimetto sulle righe toccate
+    if (LISTE[name]) convalida_(sh, e.range.getRow(), e.range.getLastRow());
     if (name !== SH.MOV && name !== SH.BP && name !== SH.INV) return;
     const r0 = Math.max(2, e.range.getRow()), r1 = e.range.getLastRow();
     if (r1 < r0 || r1 - r0 > 5000) return;
@@ -242,6 +269,28 @@ function cercaDoppioni() {
     SpreadsheetApp.getUi().ButtonSet.OK);
 }
 
+function ripristinaTendine() {
+  const ss = SpreadsheetApp.getActive();
+  Object.keys(LISTE).forEach(n => { const sh = ss.getSheetByName(n); if (sh) convalida_(sh, 1, sh.getMaxRows()); });
+  ss.toast('Menu a tendina rimessi in tutte le schede.', 'FinFam', 6);
+}
+
+/** Rimette i menu a tendina della scheda sulle righe da r0 a r1. */
+function convalida_(sh, r0, r1) {
+  const L = LISTE[sh.getName()];
+  if (!L) return;
+  r0 = Math.max(r0, L.r0);
+  r1 = Math.min(r1, L.r0 + L.n - 1, sh.getMaxRows());
+  if (r1 < r0) return;
+  Object.keys(L.c).forEach(col => {
+    const v = L.c[col];
+    const b = SpreadsheetApp.newDataValidation().setAllowInvalid(true);
+    if (Array.isArray(v)) b.requireValueInList(v, true);
+    else b.requireValueInRange(SpreadsheetApp.getActive().getRange(v), true);
+    sh.getRange(r0, +col, r1 - r0 + 1, 1).setDataValidation(b.build());
+  });
+}
+
 function nascondiChiuse() {
   const sh = sheet_(SH.SALDI);
   const last = sh.getLastRow();
@@ -259,6 +308,133 @@ function mostraTutte() {
   const sh = sheet_(SH.SALDI);
   sh.showRows(1, sh.getMaxRows());
   SpreadsheetApp.getActive().toast('Tutte le voci sono visibili.', 'FinFam', 5);
+}
+
+/* ===================== formule, note e controlli ===================== */
+
+/** Rimette le formule delle colonne grigie (Investimenti N–Q, Buste paga Q), per esempio dopo un Taglia/Incolla. */
+function riparaFormule() {
+  const ui = SpreadsheetApp.getUi();
+  try {
+    const n = ripara_();
+    ui.alert('Ripara le formule', 'Formule rimesse in Investimenti (colonne N–Q, ' + n[0] + ' righe) e in Buste paga (colonna Q, ' + n[1] + ' righe). I dati che hai scritto non sono stati toccati.', ui.ButtonSet.OK);
+  } catch (e) {
+    ui.alert('Ripara le formule', String(e.message || e), ui.ButtonSet.OK);
+  }
+}
+
+/** Scrive le formule; restituisce [righe Investimenti, righe Buste paga]. */
+function ripara_() {
+  const iv = sheet_(SH.INV), bp = sheet_(SH.BP);
+  if (String(iv.getRange(1, 14).getValue()).trim() !== 'Fattore prezzo' || String(iv.getRange(1, 17).getValue()).indexOf('Liquidit') < 0)
+    throw new Error('Nella scheda Investimenti le colonne N–Q non hanno le intestazioni attese (Fattore prezzo … Δ Liquidità PAC). Forse è stata inserita o tolta una colonna: non tocco niente.');
+  if (String(bp.getRange(1, 17).getValue()).trim() !== '% trattenute')
+    throw new Error('Nella scheda Buste paga la colonna Q non si chiama "% trattenute". Forse è stata inserita o tolta una colonna: non tocco niente.');
+  const ni = Math.min(INV_N, iv.getMaxRows()) - 1, nb = Math.min(BP_N, bp.getMaxRows()) - 1;
+  const fi = [], fb = [];
+  for (let r = 2; r <= ni + 1; r++) {
+    fi.push([
+      '=IF(B' + r + '="","",IFERROR(IF(VLOOKUP(B' + r + ',Titoli!$A$2:$E$21,5,FALSE)="Sì",0.01,1),1))',
+      '=IF(E' + r + '="Acquisto",IF(L' + r + '<>"",L' + r + ',N(F' + r + ')*N(G' + r + ')*N(N' + r + ')+N(H' + r + ')),0)',
+      '=IF(E' + r + '="Acquisto",N(F' + r + '),IF(E' + r + '="Vendita",-N(F' + r + '),0))',
+      '=IF(OR(E' + r + '="",K' + r + '="No"),0,IF(E' + r + '="Acquisto",-O' + r + ',IF(E' + r + '="Vendita",IF(L' + r + '<>"",L' + r + ',N(F' + r + ')*N(G' + r + ')*N(N' + r + ')-N(H' + r + ')),' +
+      'IF(E' + r + '="Cedola",IF(L' + r + '<>"",L' + r + ',N(I' + r + ')-N(J' + r + ')),IF(E' + r + '="Bonifico",N(L' + r + '),-N(L' + r + '))))))'
+    ]);
+  }
+  for (let r = 2; r <= nb + 1; r++) fb.push(['=IF(AND(E' + r + '<>"",N(G' + r + ')>0),1-E' + r + '/G' + r + ',"")']);
+  if (ni > 0) iv.getRange(2, 14, ni, 4).setFormulas(fi);
+  if (nb > 0) bp.getRange(2, 17, nb, 1).setFormulas(fb);
+  return [ni, nb];
+}
+
+/** Controlli aggiunti dopo la prima versione del foglio: [nome, formula, cosa fare]. */
+const CTRL_NUOVI = [
+  ['Acquisti o vendite senza prezzo',
+    '=SUMPRODUCT(((Investimenti!$E$2:$E$3000="Acquisto")+(Investimenti!$E$2:$E$3000="Vendita"))*(Investimenti!$G$2:$G$3000=""))',
+    'Scrivi il prezzo nella colonna G (per i BTP il prezzo ogni 100 nominali).'],
+  ['Investimenti con fattore prezzo diverso dal titolo',
+    '=IFERROR(SUMPRODUCT((Investimenti!$B$2:$B$3000<>"")*((Investimenti!$N$2:$N$3000=1)<>(COUNTIFS(Titoli!$A$2:$A$21,Investimenti!$B$2:$B$3000,Titoli!$E$2:$E$21,"Sì")=0))),"Formule rotte")',
+    'La colonna N è stata sovrascritta o non torna con la colonna E della scheda Titoli: menu FinFam > Ripara le formule. Per i BTP la quantità è il valore nominale (es. 5000).'],
+  ['Formule rotte in Investimenti o Buste paga',
+    '=SUMPRODUCT(ISERROR(Investimenti!$N$2:$Q$3000)*1)+SUMPRODUCT(ISERROR(\'Buste paga\'!$Q$2:$Q$3000)*1)',
+    'Di solito dopo un Taglia/Incolla: menu FinFam > Ripara le formule.']
+];
+
+/** Aggiunge in fondo alla scheda Controlli quelli che mancano. Restituisce quanti ne ha aggiunti. */
+function nuoviControlli_() {
+  const ck = sheet_(SH.CTRL);
+  const last = Math.max(2, ck.getLastRow());
+  const have = {};
+  ck.getRange(2, 1, last - 1, 1).getValues().forEach(r => { have[String(r[0]).trim()] = true; });
+  let r = 1;
+  ck.getRange(1, 1, last, 1).getValues().forEach((x, i) => { if (String(x[0]).trim()) r = i + 1; });
+  let k = 0;
+  CTRL_NUOVI.forEach(c => {
+    if (have[c[0]]) return;
+    r++;
+    ck.getRange(r, 1, 1, 3).setValues([[c[0], c[1], c[2]]]);
+    try { ck.getRange(2, 1, 1, 3).copyTo(ck.getRange(r, 1, 1, 3), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false); } catch (e) { /* solo colori */ }
+    k++;
+  });
+  return k;
+}
+
+/** Note sulle intestazioni: cosa scrivere in ogni colonna (le stesse della guida). */
+const NOTE = {
+  'Movimenti': ['Giorno del movimento.', 'Spesa, Entrata o Trasferimento. I trasferimenti (giroconti, ricariche, versamenti PAC, accredito stipendio) non contano né nelle entrate né nelle uscite.',
+    'Dal menu (elenco della scheda Categorie). Se la lasci vuota e la nota corrisponde a una Regola, la propone il foglio.', 'Sempre positivo, anche per le spese.',
+    'Testo libero. Le Regole cercano qui le parole per proporre la categoria.', 'Solo per le spese: la parte pagata con buoni pasto, non più dell\'importo.',
+    'Lo scrive l\'app. Non toccarlo.', '"app" se la riga è stata inserita dall\'app.',
+    'Lo scrive il foglio quando propone una categoria. Cancellalo quando hai verificato, o usa FinFam > Conferma tutte le categorie proposte.'],
+  'Buste paga': ['Primo giorno del mese a cui si riferisce la busta (es. 01/11/2026). Tredicesima: dicembre.', 'EH o ZX (i nomi di Impostazioni B2 e B3).',
+    'Mensile, Tredicesima, Quattordicesima, Liquidazione TFR o Altro.', 'Nome del datore di lavoro.', 'Netto a pagare: conta nelle Entrate.',
+    'Retribuzione annua lorda.', 'Totale competenze: serve per la % trattenute.', 'Buoni pasto ricevuti in busta: contano nelle Entrate.',
+    'Numero di ore di straordinario.', 'Importo dello straordinario.', 'Totale trattenute della busta.', 'Trattenute previdenziali e assistenziali.',
+    'IRPEF e addizionali.', 'Arrotondamento del mese prima.', 'Arrotondamento del mese.',
+    'TFR maturato nel mese: conta nel TFR. Per una liquidazione: Tipo "Liquidazione TFR" e importo negativo.', 'Formula: 1 − netto ÷ lordo. Non scriverci.'],
+  'Saldi': ['Liquidità, Altri investimenti, Debiti o Immobili: decide dove finisce la voce nel net worth.', 'Nome del conto, del debito o dell\'immobile.',
+    'EUR o RMB. Le voci in RMB vengono moltiplicate per il cambio della riga 2.', 'Primo mese in cui il conto esiste. Vuoto = da sempre.',
+    'Primo mese in cui il conto non esiste più. Serve per i controlli e per FinFam > Nascondi voci chiuse.', 'Note libere.',
+    'Da qui in poi: il saldo a fine mese, un mese per colonna. Debiti: il residuo da pagare (il foglio lo sottrae). Riga 2: il cambio del mese, 1 RMB = … € (1 se i valori sono già in euro).'],
+  'Titoli': ['Nome breve, es. SWDA: deve essere identico a quello usato in Investimenti.', 'Nome completo (informativo).', 'Informativo.',
+    'ETF, BTP, Obbligazione, Azione o Altro (informativo).', 'Sì per BTP e obbligazioni quotate "a 100", No per ETF e azioni: decide come si calcola il controvalore.',
+    'Informativo.', 'Da qui in poi: il prezzo di fine mese. Per i BTP il prezzo ogni 100 € nominali (es. 98,50). Se manca, vale l\'ultimo prezzo inserito o l\'ultimo prezzo di acquisto.'],
+  'Investimenti': ['Giorno dell\'operazione.', 'Dal menu (scheda Titoli). Per Acquisto, Vendita e Cedola; vuoto per le altre operazioni.',
+    'Solo informativo: puoi lasciarlo vuoto, il foglio usa la scheda Titoli.', 'PAC 1, PAC 2 o PAC 3 (i nomi di Impostazioni).',
+    'Acquisto, Vendita, Cedola, Bonifico, Prelievo, Tasse, Commissioni o Altra FEE.',
+    'Solo per Acquisto e Vendita: numero di quote. Per i BTP il valore nominale (es. 5000).', 'Solo per Acquisto e Vendita: prezzo di una quota. Per i BTP il prezzo ogni 100 nominali (es. 90,66).',
+    'Commissioni di quell\'acquisto o vendita.', 'Solo per Cedola.', 'Solo per Cedola.', 'Vuoto o Sì di solito. No se l\'operazione non deve cambiare la liquidità del PAC.',
+    'Quanto si è mosso davvero sul conto, sempre positivo (il segno lo mette il foglio). Obbligatorio per Bonifico, Prelievo, Tasse, Commissioni e Altra FEE. Per le altre, se lo scrivi vince sul calcolo.',
+    'Nota libera.', 'Formula: 0,01 per i titoli "ogni 100 nominali", altrimenti 1. Non scriverci.', 'Formula: L, oppure quantità × prezzo × fattore + commissioni.',
+    'Formula: + quote acquistate, − quote vendute.', 'Formula: quanto cambia la liquidità del PAC. La somma della colonna è la liquidità del PAC: per un saldo che c\'era già, metti un Bonifico iniziale.'],
+  'Categorie': ['Per le spese: uno dei gruppi di Impostazioni, serve per le uscite per gruppo. Per entrate e trasferimenti è solo un\'etichetta.',
+    'Il nome che compare nei menu. Cambiarlo non aggiorna i movimenti già scritti.', 'Spesa, Entrata o Trasferimento.', 'No per toglierla dai menu (anche dell\'app) tenendo lo storico.'],
+  'Regole': ['Una parola o parte di parola, es. esselunga. Maiuscole e minuscole non contano. Uno spazio alla fine ("tim ") evita che trovi parole più lunghe.',
+    'Dal menu. Vince la prima regola che trova la parola nella nota.']
+};
+
+function noteColonne_() {
+  let n = 0;
+  Object.keys(NOTE).forEach(name => {
+    const sh = SpreadsheetApp.getActive().getSheetByName(name);
+    if (!sh) return;
+    const notes = NOTE[name];
+    sh.getRange(1, 1, 1, notes.length).setNotes([notes]);
+    n++;
+  });
+  return n;
+}
+
+/** Da usare una volta dopo aver incollato una nuova versione dello script. Non tocca i dati. */
+function aggiornaFoglio() {
+  const ui = SpreadsheetApp.getUi();
+  const fatto = [];
+  try { noteColonne_(); fatto.push('Note sulle intestazioni delle colonne: passa il mouse (o tocca) sull\'intestazione per leggere cosa scrivere.'); } catch (e) { fatto.push('Note: non riuscito (' + e.message + ').'); }
+  try { const k = nuoviControlli_(); fatto.push(k ? 'Scheda Controlli: aggiunti ' + k + ' controlli sugli investimenti.' : 'Scheda Controlli: già aggiornata.'); } catch (e) { fatto.push('Controlli: non riuscito (' + e.message + ').'); }
+  try { ripara_(); fatto.push('Formule delle colonne grigie rimesse (Investimenti N–Q, Buste paga Q).'); } catch (e) { fatto.push('Formule: ' + e.message); }
+  try { Object.keys(LISTE).forEach(n => { const sh = SpreadsheetApp.getActive().getSheetByName(n); if (sh) convalida_(sh, 1, sh.getMaxRows()); }); fatto.push('Menu a tendina rimessi.'); } catch (e) { /* niente */ }
+  PropertiesService.getScriptProperties().setProperty('FINFAM_FOGLIO', String(FOGLIO_VER));
+  ui.alert('Aggiorna il foglio', 'Foglio aggiornato alla versione ' + FF_VER + '. I tuoi dati non sono stati toccati.\n\n• ' + fatto.join('\n• '), ui.ButtonSet.OK);
 }
 
 /* ===================== collegamento con l'app ===================== */
@@ -342,9 +518,9 @@ function doPost(e) {
     } else if (req.a === 'state') {
       res = stato_(req);
     } else if (req.a === 'mov') {
-      res = { ok: true, mov: leggiMov_(req.ms || []) };
+      res = { ok: true, mov: scanMov_(req.ms || []).mov, bp: scanBp_(req.ms || [], [], []).bp, ms: req.ms || [] };
     } else if (req.a === 'find') {
-      res = { ok: true, mov: cercaMov_(String(req.q || '')) };
+      res = Object.assign({ ok: true }, cercaMov_(String(req.q || '')));
     } else if (req.a === 'add') {
       res = aggiungi_(req);
     } else if (req.a === 'upd') {
@@ -419,55 +595,153 @@ function stato_(req) {
       });
     });
   }
-  // Controlli
+  // Controlli: gli errori sempre; i "mancanti" del mese scorso solo dal giorno 16 e finché il mese non è chiuso
   const ck = sheet_(SH.CTRL);
   const ckM = ck.getRange('E1').getValue();
-  const ctrl = {
-    m: ckM instanceof Date ? ym_(ckM) : '',
-    items: ck.getRange(2, 1, Math.max(1, ck.getLastRow() - 1), 2).getValues()
-      .filter(r => String(r[0]).trim())
-      .map(r => [String(r[0]), typeof r[1] === 'number' ? r[1] : String(r[1])])
-  };
+  const cm = ckM instanceof Date ? ym_(ckM) : '';
+  const chiuso = mesiChiusi_();
+  const giorno = Number(Utilities.formatDate(adesso_(), tz, 'dd'));
+  const mancantiOk = giorno >= GIORNO_MANCANTI && !(chiuso && cm && cm <= chiuso);
+  let nasc = 0;
+  const items = [];
+  ck.getRange(2, 1, Math.max(1, ck.getLastRow() - 1), 3).getValues().forEach(r => {
+    const n = String(r[0]).trim();
+    if (!n || !daSistemare_(r[1])) return;
+    const tipo = CTRL_MANCANTI.test(n) ? 'm' : 'e';
+    if (tipo === 'm' && !mancantiOk) { nasc++; return; }
+    items.push([n, typeof r[1] === 'number' ? r[1] : String(r[1]), tipo, String(r[2]).trim()]);
+  });
+  const ctrl = { m: cm, items: items, nasc: nasc, dal: GIORNO_MANCANTI };
+  // Movimenti e buste paga (una sola lettura per scheda)
+  const sm = scanMov_(ms);
+  const sb = scanBp_(ms, months, [settings.p1, settings.p2]);
+  const cnt = {};
+  Object.keys(sm.cnt).forEach(m => { cnt[m] = sm.cnt[m].concat([0]); });
+  Object.keys(sb.cnt).forEach(m => { (cnt[m] = cnt[m] || [0, 0, 0, 0])[3] = sb.cnt[m]; });
+  const fv = Number(PropertiesService.getScriptProperties().getProperty('FINFAM_FOGLIO') || 0) >= FOGLIO_VER;
   return {
-    ok: true, ver: FF_VER, at: new Date().toISOString(), nome: ss.getName(),
-    set: settings, chiuso: mesiChiusi_(), cats: cv, regole: rv, months: months, riep: riep, saldi: saldi, ctrl: ctrl,
-    mov: leggiMov_(ms), ms: ms
+    ok: true, ver: FF_VER, fv: fv, at: new Date().toISOString(), nome: ss.getName(),
+    set: settings, chiuso: chiuso, cats: cv, regole: rv, months: months, riep: riep, saldi: saldi, ctrl: ctrl,
+    bpx: sb.bpx, cnt: cnt, mov: sm.mov, bp: sb.bp, ms: ms
   };
 }
+
+/** Esito di un controllo che chiede di sistemare qualcosa: "Manca", un numero > 0, o un errore della formula. */
+function daSistemare_(v) {
+  if (typeof v === 'number') return v > 0.0001;
+  const s = String(v).trim();
+  return s !== '' && s !== 'OK' && s !== '—' && s !== '-';
+}
+
+/** Data e ora di adesso (separata per le prove). */
+function adesso_() { return new Date(); }
 
 /* ============================== Movimenti ============================== */
 
-function leggiMov_(ms) {
+function leggiMov_(ms) { return scanMov_(ms).mov; }
+
+/** Legge Movimenti una volta: le righe dei mesi richiesti e quante righe ci sono per mese e tipo. */
+function scanMov_(ms) {
   const sh = sheet_(SH.MOV), tz = tz_();
   const last = sh.getLastRow();
-  if (last < 2) return [];
   const want = {};
-  ms.forEach(m => { want[m] = true; });
-  const v = sh.getRange(2, 1, last - 1, MOV_NCOL).getValues();
-  const out = [];
-  v.forEach((r, i) => {
+  (ms || []).forEach(m => { want[m] = true; });
+  const mov = [], cnt = {};
+  if (last < 2) return { mov: mov, cnt: cnt };
+  sh.getRange(2, 1, last - 1, MOV_NCOL).getValues().forEach((r, i) => {
     const m = movRec_(r, i + 2, tz);
-    if (m && want[m.d.slice(0, 7)]) out.push(m);
+    if (!m) return;
+    const ym = m.d.slice(0, 7);
+    if (want[ym]) mov.push(m);
+    if (!ym) return;
+    const c = cnt[ym] || (cnt[ym] = [0, 0, 0]);
+    const k = TIPI.indexOf(m.t);
+    if (k >= 0) c[k]++;
   });
-  return out;
+  return { mov: mov, cnt: cnt };
 }
 
-function cercaMov_(q) {
-  q = q.toLowerCase().trim();
-  if (q.length < 2) return [];
-  const sh = sheet_(SH.MOV), tz = tz_();
+/** Voci della scheda Buste paga: chiave, nome, colonna (da 0), unità, come si somma nel mese. */
+const BP_CAMPI = [
+  ['e', 'Netto', 4, 'eur'], ['ral', 'RAL', 5, 'eur', 'max'], ['lo', 'Lordo', 6, 'eur'], ['bu', 'Buoni pasto', 7, 'eur'],
+  ['ho', 'Ore straordinario', 8, 'qty'], ['he', '€ straordinario', 9, 'eur'], ['tt', 'Totale trattenute', 10, 'eur'],
+  ['pr', 'Trattenute prev./ass.', 11, 'eur'], ['fi', 'Ritenute fiscali', 12, 'eur'], ['ap', 'Arrotondamento precedente', 13, 'eur'],
+  ['aa', 'Arrotondamento attuale', 14, 'eur'], ['tfr', 'TFR del mese', 15, 'eur']
+];
+
+/** Una riga di Buste paga come la vede l'app. null se la riga è vuota. */
+function bpRec_(r, row, tz) {
+  const d = data_(r[0], tz);
+  if (!d && String(r[1]).trim() === '' && r[4] === '') return null;
+  const o = { r: row, d: d, m: d.slice(0, 7), p: String(r[1]).trim(), t: String(r[2]).trim(), az: String(r[3]).trim() };
+  BP_CAMPI.forEach(c => { const v = r[c[2]]; o[c[0]] = (v === '' || v === null || (typeof v === 'string' && !/\d/.test(v))) ? null : round_(num_(v), 2); });
+  o.pc = typeof r[16] === 'number' && isFinite(r[16]) ? round_(r[16], 4) : null;
+  return o;
+}
+
+/** Legge Buste paga una volta: righe dei mesi richiesti, quante per mese, e le serie mensili per persona (per Andamento). */
+function scanBp_(ms, months, ordine) {
+  const sh = sheet_(SH.BP), tz = tz_();
   const last = sh.getLastRow();
-  if (last < 2) return [];
-  const words = q.split(/\s+/);
-  const v = sh.getRange(2, 1, last - 1, MOV_NCOL).getValues();
-  const out = [];
-  for (let i = v.length - 1; i >= 0 && out.length < 300; i--) {
-    const m = movRec_(v[i], i + 2, tz);
-    if (!m) continue;
-    const txt = (m.c + ' ' + m.n + ' ' + m.t + ' ' + m.a.toFixed(2).replace('.', ',')).toLowerCase();
-    if (words.every(w => txt.indexOf(w) >= 0)) out.push(m);
-  }
-  return out;
+  const want = {}, MI = {};
+  (ms || []).forEach(m => { want[m] = true; });
+  (months || []).forEach((m, i) => { MI[m] = i; });
+  const bp = [], cnt = {}, acc = {};
+  if (last >= 2) sh.getRange(2, 1, last - 1, BP_NCOL).getValues().forEach((r, i) => {
+    const b = bpRec_(r, i + 2, tz);
+    if (!b) return;
+    if (want[b.m]) bp.push(b);
+    if (b.m) cnt[b.m] = (cnt[b.m] || 0) + 1;
+    const j = MI[b.m];
+    if (j == null || !b.p) return;
+    const a = acc[b.p] || (acc[b.p] = {});
+    BP_CAMPI.forEach(c => {
+      const v = b[c[0]];
+      if (v == null) return;
+      const x = a[c[0]] || (a[c[0]] = months.map(() => null));
+      x[j] = c[4] === 'max' ? Math.max(x[j] == null ? v : x[j], v) : round_((x[j] || 0) + v, 2);
+    });
+  });
+  const persone = (ordine || []).filter(p => acc[p]).concat(Object.keys(acc).filter(p => (ordine || []).indexOf(p) < 0));
+  const bpx = [];
+  persone.forEach(p => {
+    const a = acc[p];
+    BP_CAMPI.forEach(c => {
+      if (a[c[0]] && a[c[0]].some(v => v)) bpx.push({ k: p + '|' + c[0], p: p, f: c[1], u: c[3], a: c[4] || 'sum', x: a[c[0]] });
+    });
+    if (a.e && a.lo) bpx.push({ k: p + '|pc', p: p, f: '% trattenute', u: 'pct', a: 'pct', x: (months || []).map((m, j) => a.lo[j] > 0 && a.e[j] != null ? round_(1 - a.e[j] / a.lo[j], 4) : null) });
+  });
+  return { bp: bp, cnt: cnt, bpx: bpx };
+}
+
+const CERCA_MAX = 1000;
+const piega_ = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/** Cerca in tutti i mesi, in Movimenti e Buste paga. Tutte le parole devono esserci. Restituisce le righe più recenti. */
+function cercaMov_(q) {
+  q = piega_(q).trim();
+  if (q.length < 2) return { mov: [], bp: [], tot: 0, lim: CERCA_MAX };
+  const words = q.split(/\s+/), tz = tz_();
+  const ok = txt => { const t = piega_(txt); return words.every(w => t.indexOf(w) >= 0); };
+  const eurS = x => x == null ? '' : x.toFixed(2).replace('.', ',');
+  const hit = [];
+  const sh = sheet_(SH.MOV), last = sh.getLastRow();
+  if (last >= 2) sh.getRange(2, 1, last - 1, MOV_NCOL).getValues().forEach((r, i) => {
+    const m = movRec_(r, i + 2, tz);
+    if (m && ok(m.c + ' ' + m.n + ' ' + m.t + ' ' + eurS(m.a))) hit.push(m);
+  });
+  const bs = sheet_(SH.BP), lb = bs.getLastRow();
+  if (lb >= 2) bs.getRange(2, 1, lb - 1, BP_NCOL).getValues().forEach((r, i) => {
+    const b = bpRec_(r, i + 2, tz);
+    if (b && ok('busta paga stipendio ' + b.p + ' ' + b.az + ' ' + b.t + ' ' + eurS(b.e))) { b.bp = 1; hit.push(b); }
+  });
+  hit.sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : b.r - a.r);
+  const top = hit.slice(0, CERCA_MAX);
+  return {
+    mov: top.filter(x => !x.bp),
+    bp: top.filter(x => x.bp).map(x => { delete x.bp; return x; }),
+    tot: hit.length, lim: CERCA_MAX
+  };
 }
 
 /** Una riga di Movimenti come la vede l'app. null se la riga è vuota. */

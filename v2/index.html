@@ -77,6 +77,7 @@ textarea{min-height:80px;resize:vertical}
 .btn.w{width:100%}
 .seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
 .seg button{flex:1;border:0;background:transparent;border-radius:9px;padding:8px 6px;font-size:.9rem;color:var(--mute);min-height:38px}
+.seg.sm button{font-size:.8rem;padding:8px 2px;white-space:nowrap}
 .seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:6px 12px;font-size:.85rem;min-height:34px;display:inline-flex;align-items:center;gap:6px}
@@ -122,11 +123,30 @@ details>summary{cursor:pointer}
 .pill{font-size:.72rem;border-radius:6px;padding:1px 6px;background:var(--warn-bg);color:var(--warn);font-weight:600}
 .code{font-family:ui-monospace,Menlo,monospace;font-size:.8rem}
 .hide{display:none!important}
+.ib.w{width:auto;padding:0 10px;gap:4px;display:flex;align-items:center;color:var(--warn);background:var(--warn-bg);border-color:transparent;font-weight:700;font-size:.95rem}
+.ck{padding:10px 0;border-bottom:1px solid var(--line)}.ck:last-child{border:0}
+details.yr{margin-bottom:12px}
+details.yr>summary,details.mo>summary{list-style:none}details.yr>summary::-webkit-details-marker,details.mo>summary::-webkit-details-marker{display:none}
+details.yr>summary{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px}
+details.yr[open]>summary{border-radius:16px 16px 0 0}
+.yrb{background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 16px 16px;padding:2px 16px 8px}
+details.mo{border-bottom:1px solid var(--line)}details.mo:last-child{border:0}
+details.mo>summary{padding:11px 0}
+.tw{display:inline-block;width:1em;color:var(--mute);transition:transform .15s}
+details[open]>summary .tw{transform:rotate(90deg)}
+.tots{font-size:.82rem;color:var(--mute);text-align:right;flex:1;min-width:0}
+details.yr>summary b,details.mo>summary b{flex:none;white-space:nowrap}
+.tots b{font-weight:600}
+.mcard>summary{list-style:none}.mcard>summary::-webkit-details-marker{display:none}
+.ybars{position:relative;touch-action:pan-y}.ybars svg{display:block;width:100%}.ybars text{fill:var(--mute);font-size:11px;font-family:inherit}
+.ybars rect.b{cursor:pointer}
+table.bpt{width:100%;border-collapse:collapse;font-size:.92rem}table.bpt td{padding:7px 0;border-bottom:1px solid var(--line)}table.bpt td:last-child{text-align:right}
 </style>
 </head>
 <body>
 <header id="hdr"><div class="in">
   <div class="t"><b id="ttl">FinFam</b><button id="st" onclick="refresh(true)"><i></i><span id="stt">…</span></button></div>
+  <button class="ib w hide" id="ckb" title="Cose da sistemare nel foglio" aria-label="Cose da sistemare nel foglio" onclick="openCtrl()">⚠ <span id="ckn"></span></button>
   <button class="ib" title="Nascondi gli importi" aria-label="Nascondi gli importi" onclick="togglePriv()"><svg viewBox="0 0 24 24" id="eye"></svg></button>
   <button class="ib" title="Impostazioni" aria-label="Impostazioni" onclick="openSettings()"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div></header>
@@ -175,8 +195,9 @@ let CFG = store.get('cfg', null);           // {url, key}
 let D = null;                               // ultimo stato dal foglio
 let RM = {}, MI = {};                       // chiave riepilogo -> riga, mese -> indice
 let MOVC = {};                              // mese -> movimenti
+let BPC = {};                               // mese -> buste paga
 let NET = { busy: false, at: null, err: null, code: null };
-const UI = { tab: 'home', hm: null, mm: curYm(), mq: '', mt: '', find: null, pm: null, open: {} };
+const UI = { tab: 'home', hv: 'm', hm: null, hy: null, hmo: false, mq: '', mt: '', find: null, pm: null, open: {}, ty: {}, tmo: {}, fo: {} };
 let F = null;                                // modulo Aggiungi
 let E = null;                                // modulo Modifica (nel pannello)
 let AND = store.get('and', { sel: [], per: '12' });
@@ -186,16 +207,16 @@ function applyState(j) {
   RM = {}; MI = {};
   D.riep.forEach(r => { RM[r.k] = r; });
   D.months.forEach((m, i) => { MI[m] = i; });
-  (j.ms || []).forEach(m => { MOVC[m] = j.mov.filter(x => x.d.slice(0, 7) === m); });
+  (j.ms || []).forEach(m => { MOVC[m] = (j.mov || []).filter(x => x.d.slice(0, 7) === m); BPC[m] = (j.bp || []).filter(x => x.m === m); });
   NET.at = new Date(); NET.err = null; NET.code = null;
-  const c = Object.assign({}, D); delete c.mov;
-  store.set('cache', { at: NET.at.toISOString(), d: c, movc: Object.fromEntries((j.ms || []).map(m => [m, MOVC[m]])) });
+  const c = Object.assign({}, D); delete c.mov; delete c.bp;
+  store.set('cache', { at: NET.at.toISOString(), d: c, movc: Object.fromEntries((j.ms || []).map(m => [m, MOVC[m]])), bpc: Object.fromEntries((j.ms || []).map(m => [m, BPC[m]])) });
 }
 function loadCache() {
   const c = store.get('cache', null);
   if (!c || !c.d) return;
   applyState(Object.assign({}, c.d, { mov: [], ms: [] }));
-  MOVC = c.movc || {};
+  MOVC = c.movc || {}; BPC = c.bpc || {};
   NET.at = new Date(c.at); NET.cached = true;
 }
 const isClosed = ym => !!(D && D.chiuso && ym && ym <= D.chiuso);
@@ -219,7 +240,7 @@ async function api(a, body = {}, timeout = 45000) {
     throw e;
   } finally { clearTimeout(t); }
 }
-const wantMonths = () => [...new Set([curYm(), ymAdd(curYm(), -1), UI.mm])];
+const wantMonths = () => [...new Set([curYm(), ymAdd(curYm(), -1), UI.hm || curYm()])];
 async function refresh(manual) {
   if (!CFG || NET.busy) return;
   NET.busy = true; setStatus();
@@ -242,6 +263,20 @@ function setStatus() {
   t.textContent = !CFG ? 'Non collegata al foglio' : NET.busy ? 'Aggiorno dal foglio…' :
     NET.err ? (NET.at ? 'Non aggiornato: dati ' + when(NET.at) : NET.err) : NET.at ? 'Aggiornato ' + when(NET.at) : '';
   if (D && D.nome) $('#ttl').textContent = 'FinFam';
+  const bad = ctrlBad(), b = $('#ckb');
+  b.classList.toggle('hide', !bad.length); $('#ckn').textContent = bad.length || '';
+}
+/* ================= controlli ================= */
+const daSistemare = v => typeof v === 'number' ? v > 0.0001 : (String(v).trim() !== '' && !['OK', '—', '-'].includes(String(v).trim()));
+const ctrlBad = () => (D && D.ctrl && D.ctrl.items ? D.ctrl.items : []).filter(i => daSistemare(i[1]));
+function openCtrl() {
+  E = null;
+  const bad = ctrlBad(), c = D.ctrl, early = c.nasc && new Date().getDate() < (c.dal || 16);
+  $('#sh').innerHTML = `<div class="row"><h2 style="margin:0">Da sistemare nel foglio</h2><button class="ib" onclick="closeSheet()" aria-label="Chiudi">✕</button></div>
+  <div class="mute small">Controlli di ${c.m ? ymName(c.m) : 'questo mese'} (scheda Controlli). Si sistemano nel foglio: l'avviso sparisce al prossimo aggiornamento.</div>
+  <div style="margin-top:8px">${bad.map(([n, v, k, a]) => `<div class="ck"><div class="row"><b>${esc(n)}</b><span class="pill">${typeof v === 'number' ? NF4.format(v) : esc(v)}</span></div>${a ? `<div class="mute small" style="margin-top:2px">${esc(a)}</div>` : ''}</div>`).join('')}</div>
+  ${early ? `<div class="mute small" style="margin-top:10px">I dati ancora da inserire per ${ymName(c.m)} (buste paga, saldi, cambio, prezzi) compaiono qui dal ${c.dal || 16} del mese.</div>` : ''}`;
+  $('#ov').classList.add('open');
 }
 setInterval(() => { if (document.visibilityState === 'visible' && CFG && !NET.busy && (!NET.at || Date.now() - NET.at > 55000)) refresh(); }, 15000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && CFG && (!NET.at || Date.now() - NET.at > 10000)) refresh(); });
@@ -274,8 +309,17 @@ function monthNav(cur, list, fn) {
 }
 
 /* ================= Home ================= */
+const verLt = (a, b) => { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
+function scriptMsg() {
+  if (verLt(D.ver, '2.1.0')) return `<div class="msg">Per buste paga, ricerca su tutti gli anni e nuovi controlli serve anche il nuovo script del foglio: segui la guida, sezione “Aggiornamenti”.</div><br>`;
+  if (D.fv === false) return `<div class="msg">Nel foglio usa una volta il menu <b>FinFam &gt; Aggiorna il foglio</b>: aggiunge le note sulle colonne e i nuovi controlli.</div><br>`;
+  return '';
+}
 function homeMonths() { const i = D.months.findIndex(hasData); return i < 0 ? [curYm()] : D.months.slice(i); }
+function homeYears() { return [...new Set(homeMonths().map(m => m.slice(0, 4)))]; }
 function setHm(m) { UI.hm = m; render(); }
+function setHy(y) { UI.hy = y; render(); }
+function setHv(v) { UI.hv = v; render(); }
 function prevAvg(k, ym, n = 12) {
   const i = MI[ym]; const v = [];
   for (let j = i - 1; j >= 0 && v.length < n; j--) { const m = D.months[j]; if (hasData(m) && rv(k, m) != null) v.push(rv(k, m)); }
@@ -294,6 +338,10 @@ function cmpLine(k, m, good) {
   return a || b ? `<div class="small"><span class="mute">${k === 'uscite' ? 'Uscite' : 'Entrate'}:</span> ${[a, b].filter(Boolean).join(' · ')}</div>` : '';
 }
 function homeView() {
+  let h = scriptMsg() + `<div class="seg" style="margin-bottom:10px">${[['m', 'Mese'], ['y', 'Anno']].map(([k, n]) => `<button class="${UI.hv === k ? 'on' : ''}" onclick="setHv('${k}')">${n}</button>`).join('')}</div>`;
+  return h + (UI.hv === 'y' ? yearView() : monthView());
+}
+function monthView() {
   const months = homeMonths();
   if (!UI.hm || !months.includes(UI.hm)) UI.hm = months.filter(hasData).pop() || months[months.length - 1];
   const m = UI.hm;
@@ -309,44 +357,117 @@ function homeView() {
       ${cmpLine('uscite', m, false)}${cmpLine('entrate', m, true)}
       </div>
       ${m === curYm() ? '<div class="mute small" style="margin-top:8px">Mese in corso: buste paga ed estratti conto arrivano nel foglio a inizio del mese prossimo.</div>' : ''}
-      <details style="margin-top:10px"><summary class="mute small">Dettaglio entrate e saving</summary><div class="sub">
-      ${['netto_p1', 'netto_p2', 'buoni_bp', 'entrate_mov'].filter(k => RM[k]).map(k => `<div class="row"><span>${esc(RM[k].v)}</span>${A(rv(k, m))}</div>`).join('')}
-      ${RM.buoni_usati && rv('buoni_usati', m) ? `<div class="row"><span>Spese pagate con buoni pasto</span>${A(rv('buoni_usati', m))}</div>` : ''}
-      ${RM.agos_saving && rv('agos_saving', m) != null ? `<div class="row"><span>Saving con rata Agos (ipotetico)</span><span>${A(rv('agos_saving', m))} <span class="mute small">${pct(rv('agos_pct', m))}</span></span></div>` : ''}
-      </div></details></div>`;
-    h += groupsCard(m);
+      ${entrateDett([m])}</div>`;
+    h += groupsCard([m]);
   }
-  h += ctrlCard();
-  h += lastMovCard();
+  h += monthMovCard(m);
   return h;
 }
-function groupsCard(m) {
+function entrateDett(ms) {
+  const S = k => sumK(k, ms);
+  return `<details style="margin-top:10px"><summary class="mute small">Dettaglio entrate e saving</summary><div class="sub">
+      ${['netto_p1', 'netto_p2', 'buoni_bp', 'entrate_mov'].filter(k => RM[k]).map(k => `<div class="row"><span>${esc(RM[k].v)}</span>${A(S(k))}</div>`).join('')}
+      ${RM.buoni_usati && S('buoni_usati') ? `<div class="row"><span>Spese pagate con buoni pasto</span>${A(S('buoni_usati'))}</div>` : ''}
+      ${RM.agos_saving && S('agos_saving') != null ? `<div class="row"><span>Saving con rata Agos (ipotetico)</span><span>${A(S('agos_saving'))} <span class="mute small">${pct(ms.length === 1 ? rv('agos_pct', ms[0]) : (S('entrate') ? S('agos_saving') / S('entrate') : null))}</span></span></div>` : ''}
+      </div></details>`;
+}
+/** Somma di una voce del Riepilogo sui mesi indicati (null se non c'è nessun valore). */
+function sumK(k, ms) { let s = null; ms.forEach(m => { const v = rv(k, m); if (v != null) s = (s || 0) + v; }); return s; }
+function groupsCard(ms) {
+  const yr = ms.length > 1 || UI.hv === 'y', n = ms.length;
   const grp = D.riep.filter(r => r.s === 'Uscite per gruppo');
   const cats = D.riep.filter(r => r.s === 'Uscite per categoria');
-  const rows = grp.map(g => ({ id: g.k, name: g.v, v: rv(g.k, m) || 0, avg: prevAvg(g.k, m), cats: cats.filter(c => c.g === g.v) }));
+  const rows = grp.map(g => ({ id: g.k, name: g.v, v: sumK(g.k, ms) || 0, avg: yr ? null : prevAvg(g.k, ms[0]), cats: cats.filter(c => c.g === g.v) }));
   const inG = new Set(grp.map(g => g.v));
   const other = cats.filter(c => !inG.has(c.g));
-  const ov = other.reduce((a, c) => a + (rv(c.k, m) || 0), 0);
+  const ov = other.reduce((a, c) => a + (sumK(c.k, ms) || 0), 0);
   if (other.length && Math.abs(ov) > 0.005) rows.push({ id: 'altro', name: 'Altre categorie', v: ov, avg: null, cats: other });
   const max = Math.max(1, ...rows.map(r => r.v));
-  return `<div class="card"><h2>Dove vanno le uscite</h2>${rows.map(r => `<details class="gr" ${UI.open[r.id] ? 'open' : ''} ontoggle="UI.open['${r.id}']=this.open">
+  const key = id => (yr ? 'y' : '') + id;
+  return `<div class="card"><h2>Dove vanno le uscite</h2>${yr ? `<div class="mute small" style="margin:-6px 0 6px">Totale dell'anno e media al mese (${n} ${n === 1 ? 'mese' : 'mesi'} con dati).</div>` : ''}${rows.map(r => `<details class="gr" ${UI.open[key(r.id)] ? 'open' : ''} ontoggle="if(this.isConnected)UI.open['${key(r.id)}']=this.open">
     <summary><div class="row"><b>${esc(r.name)}</b><span>${A(r.v)}</span></div>
     <div class="bar"><i style="width:${Math.max(0, r.v / max * 100)}%"></i></div>
-    ${r.avg != null ? `<div class="delta">media 12 mesi <span class="amt">${eur(r.avg)}</span> ${deltaTxt(r.v, r.avg, '', '· in linea', false)}</div>` : ''}</summary>
-    <div class="sub">${r.cats.map(c => ({ c, v: rv(c.k, m) || 0 })).filter(q => Math.abs(q.v) > 0.005).sort((a, b) => b.v - a.v).map(({ c, v }) => `<div class="row"><span>${esc(c.v)}</span>${A(v)}</div>`).join('') || '<div class="mute small">Nessuna spesa</div>'}</div></details>`).join('')}</div>`;
+    ${yr ? `<div class="delta">media al mese <span class="amt">${eur(r.v / Math.max(1, n))}</span></div>` : r.avg != null ? `<div class="delta">media 12 mesi <span class="amt">${eur(r.avg)}</span> ${deltaTxt(r.v, r.avg, '', '· in linea', false)}</div>` : ''}</summary>
+    <div class="sub">${r.cats.map(c => ({ c, v: sumK(c.k, ms) || 0 })).filter(q => Math.abs(q.v) > 0.005).sort((a, b) => b.v - a.v).map(({ c, v }) => `<div class="row"><span>${esc(c.v)}</span><span>${A(v)}${yr ? ` <span class="mute small">· <span class="amt">${eur(v / Math.max(1, n))}</span>/mese</span>` : ''}</span></div>`).join('') || '<div class="mute small">Nessuna spesa</div>'}</div></details>`).join('')}</div>`;
 }
-function ctrlCard() {
-  if (!D.ctrl || !D.ctrl.items) return '';
-  const bad = D.ctrl.items.filter(([n, v]) => v === 'Manca' || (typeof v === 'number' && v > 0));
-  return `<div class="card"><div class="row"><h2 style="margin:0">Controlli del foglio</h2><span class="mute small">${D.ctrl.m ? ymName(D.ctrl.m) : ''}</span></div>
-  ${bad.length ? `<div class="mute small" style="margin:6px 0">Da sistemare nel foglio (scheda Controlli):</div>` + bad.map(([n, v]) => `<div class="row" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>⚠️ ${esc(n)}</span><span class="pill">${typeof v === 'number' ? v : esc(v)}</span></div>`).join('')
-      : '<div class="ok-box" style="margin-top:8px">✓ Tutto a posto</div>'}</div>`;
+/** Righe del mese (o conteggio) secondo i dati del foglio. */
+function monthCount(m, t) {
+  const c = D.cnt && D.cnt[m];
+  if (c) return t === 'Spesa' ? c[0] : t === 'Entrata' ? c[1] + (c[3] || 0) : t === 'Trasferimento' ? c[2] : c[0] + c[1] + c[2] + (c[3] || 0);
+  const l = MOVC[m]; return l ? l.filter(x => !t || x.t === t).length : null;
 }
-function lastMovCard() {
-  const all = [...(MOVC[curYm()] || []), ...(MOVC[ymAdd(curYm(), -1)] || [])].sort(movSort).slice(0, 6);
-  return `<div class="card"><div class="row"><h2 style="margin:0">Ultimi movimenti</h2><button class="btn g" style="min-height:34px;padding:4px 12px" onclick="UI.mm=curYm();go('mov')">Tutti</button></div>
-  ${all.length ? all.map(x => txRow(x, true)).join('') : '<div class="empty">Nessun movimento negli ultimi due mesi.</div>'}</div>`;
+function monthMovCard(m) {
+  const n = monthCount(m, '');
+  const open = UI.hmo;
+  if (open && MOVC[m] === undefined) loadMonth(m);
+  return `<details class="card mcard" ${open ? 'open' : ''} ontoggle="homeMovToggle(this)"><summary><div class="row"><b><span class="tw">›</span> Tutti i movimenti di ${MESI[+m.slice(5) - 1]}${n != null ? ` (${n})` : ''}</b></div></summary>
+  ${open ? `<div style="margin-top:4px">${monthList(m, '')}</div>` : ''}</details>`;
 }
+function homeMovToggle(el) { if (!el.isConnected || el.open === UI.hmo) return; UI.hmo = el.open; render(); }
+function yearView() {
+  const years = homeYears();
+  if (!UI.hy || !years.includes(UI.hy)) UI.hy = (homeMonths().filter(hasData).pop() || curYm()).slice(0, 4);
+  const y = UI.hy, ms = D.months.filter(m => m.slice(0, 4) === y && hasData(m));
+  let h = yearNav(y, years);
+  if (!ms.length) return h + `<div class="card empty">Nessun dato per il ${y}.</div>`;
+  const en = sumK('entrate', ms), us = sumK('uscite', ms), sv = sumK('saving', ms);
+  const last = ms[ms.length - 1], part = +last.slice(5) < 12 || last === curYm();
+  h += `<div class="card"><div class="mute small" style="margin-bottom:4px">${part ? 'Da ' + MESI[+ms[0].slice(5) - 1] + ' a ' + MESI[+last.slice(5) - 1] + (last === curYm() ? ' (in corso)' : '') : 'Anno intero'}</div><div class="kpis">
+    <div class="kpi"><div class="l">Entrate</div><div class="v in-c">${A(en)}</div></div>
+    <div class="kpi"><div class="l">Uscite</div><div class="v out-c">${A(us)}</div></div>
+    <div class="kpi"><div class="l">Saving</div><div class="v">${A(sv)}</div><div class="small mute">${pct(en ? sv / en : null)}</div></div></div>
+    <div style="margin-top:10px;display:grid;gap:2px">${yearCmp('uscite', ms, false)}${yearCmp('entrate', ms, true)}</div>
+    ${entrateDett(ms)}</div>`;
+  h += yearBars(y);
+  h += groupsCard(ms);
+  h += `<button class="btn g w" style="margin-bottom:12px" onclick="openYearMov('${y}')">Tutti i movimenti del ${y} ›</button>`;
+  return h;
+}
+/** Confronto con gli stessi mesi dell'anno prima. */
+function yearCmp(k, ms, good) {
+  const pairs = ms.map(m => [m, (+m.slice(0, 4) - 1) + m.slice(4)]).filter(([, p]) => MI[p] != null && hasData(p));
+  if (!pairs.length) return '';
+  const a = sumK(k, pairs.map(p => p[0])), b = sumK(k, pairs.map(p => p[1]));
+  const ps = pairs.map(p => p[1]), py = ps[0].slice(0, 4);
+  const lab = ps.length === 12 ? 'rispetto al ' + py : 'rispetto a ' + (ps.length === 1 ? ymName(ps[0]) : MESI[+ps[0].slice(5) - 1] + '–' + MESI[+ps[ps.length - 1].slice(5) - 1] + ' ' + py);
+  const t = deltaTxt(a, b, lab, 'come ' + lab.replace(/^rispetto (al |a )/, ''), good);
+  return t ? `<div class="small"><span class="mute">${k === 'uscite' ? 'Uscite' : 'Entrate'}:</span> ${t}</div>` : '';
+}
+function yearNav(y, list) {
+  const i = list.indexOf(y);
+  return `<div class="mnav"><button ${i <= 0 ? 'disabled' : ''} onclick="setHy('${list[i - 1]}')" aria-label="Anno precedente">‹</button>
+  <b>${y} ${y === curYm().slice(0, 4) ? '<span class="tag">in corso</span>' : ''}</b>
+  <button ${i < 0 || i >= list.length - 1 ? 'disabled' : ''} onclick="setHy('${list[i + 1]}')" aria-label="Anno successivo">›</button></div>`;
+}
+/** Uscite mese per mese dell'anno: una barra per mese, tocca per aprire il mese. */
+function yearBars(y) {
+  const ms = Array.from({ length: 12 }, (_, i) => y + '-' + pad(i + 1));
+  const v = ms.map(m => (MI[m] != null && hasData(m)) ? (rv('uscite', m) || 0) : null);
+  if (!v.some(x => x != null)) return '';
+  const W = 340, H = 150, pt = 14, pb = 22, pl = 4, pr = 4, bw = (W - pl - pr) / 12;
+  const mx = Math.max(1, ...v.filter(x => x != null)), tk = niceTicks(0, mx, 3);
+  const Y = x => pt + (tk.b - x) / (tk.b - tk.a) * (H - pt - pb);
+  let g = '';
+  tk.t.slice(1).forEach(t => { g += `<line x1="${pl}" x2="${W - pr}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--grid)"/><text x="${W - pr}" y="${Y(t) - 3}" text-anchor="end">${fmtAxis('eur', t)}</text>`; });
+  g += `<line x1="${pl}" x2="${W - pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/>`;
+  ms.forEach((m, i) => {
+    const x = pl + i * bw, cur = m === curYm();
+    if (v[i] != null) {
+      const top = Y(v[i]), hgt = Math.max(1, Y(0) - top), r = Math.min(4, hgt / 2, (bw - 8) / 2);
+      g += `<path d="M${x + 4} ${Y(0)}V${top + r}q0 -${r} ${r} -${r}h${bw - 8 - 2 * r}q${r} 0 ${r} ${r}V${Y(0)}z" fill="var(--s1)" ${cur ? 'opacity=".45"' : ''}/>`;
+    }
+    g += `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${MES3[i].slice(0, 1).toUpperCase()}</text>`;
+    g += `<rect class="b" x="${x}" y="0" width="${bw}" height="${H}" fill="transparent" data-i="${i}" ${v[i] != null ? `onclick="UI.hv='m';setHm('${m}')"` : ''}><title>${ymName(m)}: ${v[i] != null ? eur(v[i]) : 'nessun dato'}</title></rect>`;
+  });
+  setTimeout(() => {
+    const el = $('#ybars'); if (!el) return;
+    const show = i => { $('#ybro').innerHTML = v[i] != null ? `<span style="text-transform:capitalize">${MESI[i]}</span>: <b class="amt">${eur(v[i])}</b>${ms[i] === curYm() ? ' (in corso)' : ''} · <span class="mute">tocca per aprire il mese</span>` : `<span style="text-transform:capitalize">${MESI[i]}</span>: nessun dato`; };
+    el.querySelectorAll('rect.b').forEach(r => r.addEventListener('pointerenter', () => show(+r.dataset.i)));
+  });
+  return `<div class="card"><h2>Uscite mese per mese</h2><div class="ybars" id="ybars"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Uscite di ogni mese del ${y}">${g}</svg></div>
+  <div class="small" id="ybro" style="min-height:20px;margin-top:4px"><span class="mute">Tocca una barra per aprire quel mese.</span></div></div>`;
+}
+function openYearMov(y) { UI.find = null; UI.mq = ''; UI.ty = { [y]: true }; UI.tmo = {}; go('mov'); }
 const movSort = (a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : b.r - a.r;
 function txRow(x, withDate) {
   const s = x.t === 'Spesa' ? '−' : x.t === 'Entrata' ? '+' : '⇄ ';
@@ -356,50 +477,119 @@ function txRow(x, withDate) {
   <div class="m"><div>${esc(nome(x.c) || '(senza categoria)')}</div><div class="n">${esc(withDate ? [dShort(x.d), x.n].filter(Boolean).join(' · ') : (x.n || dShort(x.d)))} ${extra}</div></div>
   <div class="num ${cls}"><span class="amt">${s}${eur(x.a)}</span></div></div>`;
 }
-
-/* ================= Movimenti ================= */
-function setMm(m) { UI.mm = m; UI.find = null; render(); if (!MOVC[m]) loadMonth(m); }
-async function loadMonth(m) {
-  try { const j = await api('mov', { ms: [m] }); MOVC[m] = j.mov; } catch (e) { toast(e.message, 4000); MOVC[m] = MOVC[m] || null; }
-  if (UI.tab === 'mov' && UI.mm === m) render();
+const bpTit = b => 'Busta paga ' + b.p + (b.t && b.t !== 'Mensile' ? ' · ' + b.t : '');
+function bpRow(b) {
+  return `<div class="tx" onclick="openBp(${b.r})"><div class="e">🧾</div>
+  <div class="m"><div>${esc(bpTit(b))}</div><div class="n">${esc([b.az, ymName(b.m)].filter(Boolean).join(' · '))}</div></div>
+  <div class="num in-c"><span class="amt">${b.e != null ? '+' + eur(b.e) : '—'}</span></div></div>`;
 }
-function movView() {
-  const months = D.months.slice(Math.max(0, homeMonths().length ? MI[homeMonths()[0]] : 0));
-  if (!months.includes(UI.mm)) months.push(UI.mm);
-  let h = monthNav(UI.mm, months, 'setMm');
-  h += `<div class="card" style="padding:10px 12px"><div class="row" style="gap:6px"><input id="mq" type="search" placeholder="Cerca (nota, categoria, importo)" value="${esc(UI.mq)}" oninput="UI.mq=this.value;listOnly()" style="margin:0">
-  <button class="btn g" style="flex:none" onclick="findAll()" title="Cerca in tutti i mesi">Tutti i mesi</button></div>
-  <div class="chips" style="margin-top:8px">${[['', 'Tutti'], ['Spesa', 'Spese'], ['Entrata', 'Entrate'], ['Trasferimento', 'Trasferimenti']].map(([k, n]) => `<button class="chip ${UI.mt === k ? 'on' : ''}" onclick="UI.mt='${k}';render()">${n}</button>`).join('')}</div></div>`;
-  h += `<div id="mlist">${movList()}</div>`;
-  return h;
-}
-function listOnly() { const el = $('#mlist'); if (el) el.innerHTML = movList(); }
-function movList() {
-  if (UI.find) {
-    if (UI.find.busy) return '<div class="card empty">Cerco in tutti i mesi…</div>';
-    return `<div class="card"><div class="row"><b>“${esc(UI.find.q)}” in tutti i mesi</b><button class="btn g" style="min-height:34px;padding:4px 10px" onclick="UI.find=null;render()">Chiudi</button></div>
-    <div class="mute small">${UI.find.res.length} risultati${UI.find.res.length >= 300 ? ' (i più recenti)' : ''}</div>${groupByDay(UI.find.res)}</div>`;
-  }
-  const L = MOVC[UI.mm];
-  if (L === undefined) return '<div class="card empty">Carico i movimenti…</div>';
-  if (L === null) return '<div class="card empty">Non sono riuscito a caricare i movimenti. <button class="btn g" onclick="loadMonth(UI.mm)">Riprova</button></div>';
-  const q = UI.mq.trim().toLowerCase();
-  const l = L.filter(x => (!UI.mt || x.t === UI.mt) && (!q || (x.c + ' ' + x.n + ' ' + NF2.format(x.a)).toLowerCase().includes(q))).sort(movSort);
-  const sum = t => l.filter(x => x.t === t).reduce((a, x) => a + x.a, 0);
-  return `<div class="card"><div class="row small"><span class="mute">${l.length} movimenti</span><span>Spese ${A(sum('Spesa'), 'out-c')} · Entrate ${A(sum('Entrata'), 'in-c')}</span></div>
-  ${l.length ? groupByDay(l) : '<div class="empty">Nessun movimento.</div>'}</div>`;
+/** Righe di un mese: prima le buste paga, poi i movimenti divisi per giorno. t = filtro sul tipo. */
+function monthList(m, t, rows) {
+  const L = rows ? rows.mov : MOVC[m], B = rows ? rows.bp : (BPC[m] || []);
+  if (L === undefined) return '<div class="empty">Carico i movimenti…</div>';
+  if (L === null) return `<div class="empty">Non sono riuscito a caricare i movimenti. <button class="btn g" onclick="loadMonth('${m}')">Riprova</button></div>`;
+  const l = L.filter(x => !t || x.t === t).sort(movSort), b = (!t || t === 'Entrata') ? B.slice().sort((x, y) => x.p < y.p ? -1 : 1) : [];
+  if (!l.length && !b.length) return '<div class="empty">Nessun movimento.</div>';
+  return (b.length ? `<div class="day">Buste paga</div>` + b.map(bpRow).join('') : '') + groupByDay(l);
 }
 function groupByDay(l) {
   let h = '', last = '';
   l.forEach(x => { if (x.d !== last) { h += `<div class="day">${x.d ? dName(x.d) : 'senza data'}</div>`; last = x.d; } h += txRow(x); });
   return h;
 }
+function openBp(r) {
+  const b = [...Object.values(BPC).flat(), ...(UI.find && UI.find.bp || [])].find(x => x && x.r === r);
+  if (!b) return;
+  E = null;
+  const F = [['Mese', ymName(b.m)], ['Persona', b.p], ['Tipo', b.t], ['Azienda', b.az], ['Netto a pagare', b.e, 1], ['RAL', b.ral, 1], ['Lordo (totale competenze)', b.lo, 1], ['Buoni pasto', b.bu, 1],
+    ['Ore straordinario', b.ho, 'h'], ['€ straordinario', b.he, 1], ['Totale trattenute', b.tt, 1], ['Trattenute prev./ass.', b.pr, 1], ['Ritenute fiscali', b.fi, 1],
+    ['Arrotondamento precedente', b.ap, 1], ['Arrotondamento attuale', b.aa, 1], ['TFR del mese', b.tfr, 1], ['% trattenute', b.pc, '%']];
+  $('#sh').innerHTML = `<div class="row"><h2 style="margin:0">🧾 ${esc(bpTit(b))}</h2><button class="ib" onclick="closeSheet()" aria-label="Chiudi">✕</button></div>
+  <div class="mute small">Riga ${b.r} della scheda Buste paga: si modifica nel foglio.</div>
+  <table class="bpt" style="margin-top:8px">${F.filter(f => f[1] != null && f[1] !== '').map(([n, v, u]) => `<tr><td>${n}</td><td class="num">${u === 1 ? A(v) : u === '%' ? pct(v) : u === 'h' ? NF4.format(v) : esc(v)}</td></tr>`).join('')}</table>`;
+  $('#ov').classList.add('open');
+}
+
+/* ================= Movimenti: ricerca e albero anno > mese ================= */
+async function loadMonth(m) {
+  if (loadMonth.busy[m]) return;
+  loadMonth.busy[m] = true;
+  try { const j = await api('mov', { ms: [m] }); MOVC[m] = j.mov; BPC[m] = j.bp || []; } catch (e) { toast(e.message, 4000); MOVC[m] = MOVC[m] || null; }
+  delete loadMonth.busy[m];
+  if (UI.tab === 'mov' || UI.tab === 'home') softRender();
+}
+loadMonth.busy = {};
+const TFILT = [['', 'Tutti'], ['Spesa', 'Spese'], ['Entrata', 'Entrate'], ['Trasferimento', 'Trasferimenti']];
+function movView() {
+  const f = UI.find;
+  let h = `<h1>Movimenti</h1><div class="card" style="padding:10px 12px"><form class="row" style="gap:6px" onsubmit="event.preventDefault();findAll()">
+  <input id="mq" type="search" enterkeyhint="search" placeholder="Cerca in tutti gli anni: coop, luce, 45,50, busta…" value="${esc(UI.mq)}" oninput="UI.mq=this.value" style="margin:0">
+  ${f ? `<button type="button" class="btn g" style="flex:none" onclick="clearFind()" aria-label="Chiudi la ricerca">✕</button>` : ''}<button class="btn" style="flex:none">Cerca</button></form>
+  <div class="chips" style="margin-top:8px">${TFILT.map(([k, n]) => `<button class="chip ${UI.mt === k ? 'on' : ''}" onclick="UI.mt='${k}';render()">${n}</button>`).join('')}</div></div>`;
+  return h + (f ? findTree() : browseTree());
+}
+function clearFind() { UI.find = null; UI.mq = ''; render(); }
 async function findAll() {
   const q = UI.mq.trim();
   if (q.length < 2) { toast('Scrivi almeno 2 lettere da cercare'); return; }
-  UI.find = { q, busy: true, res: [] }; listOnly();
-  try { const j = await api('find', { q }); UI.find = { q, res: j.mov }; } catch (e) { UI.find = null; toast(e.message, 4000); }
+  UI.find = { q, busy: true, mov: [], bp: [] }; UI.fo = {}; render();
+  try {
+    const j = await api('find', { q });
+    UI.find = { q, mov: j.mov || [], bp: j.bp || [], tot: j.tot != null ? j.tot : (j.mov || []).length, lim: j.lim || 300 };
+  } catch (e) { UI.find = null; toast(e.message, 4000); }
   if (UI.tab === 'mov') render();
+}
+/** Totali secondo il filtro: con Tutti spese ed entrate, con un filtro solo quello, dei trasferimenti solo le righe. */
+function totsTxt(n, sp, en, nz) {
+  const t = UI.mt, parts = [`${n} ${n === 1 ? 'riga' : 'righe'}`];
+  if ((!t || t === 'Spesa') && !(nz && !t && !sp)) parts.push(`Spese <b class="amt out-c">${eur(sp || 0)}</b>`);
+  if ((!t || t === 'Entrata') && !(nz && !t && !en)) parts.push(`Entrate <b class="amt in-c">${eur(en || 0)}</b>`);
+  return `<div class="tots">${parts.join(' · ')}</div>`;
+}
+function treeYear(y, open, toggle, sumTxt, body) {
+  return `<details class="yr" ${open ? 'open' : ''} ontoggle="${toggle}"><summary><div class="row"><b><span class="tw">›</span> ${y}</b>${sumTxt}</div></summary>${open ? `<div class="yrb">${body()}</div>` : ''}</details>`;
+}
+function treeMonth(m, open, toggle, sumTxt, body) {
+  return `<details class="mo" ${open ? 'open' : ''} ontoggle="${toggle}"><summary><div class="row"><b><span class="tw">›</span> <span style="text-transform:capitalize">${MESI[+m.slice(5) - 1]}</span>${m === curYm() ? ' <span class="tag">in corso</span>' : isClosed(m) ? ' <span class="tag">🔒</span>' : ''}</b>${sumTxt}</div></summary>${open ? body() : ''}</details>`;
+}
+function tog(map, k, el) { if (!el.isConnected || !!map[k] === el.open) return; map[k] = el.open; softRender(); }
+function browseTree() {
+  const set = new Set(D.months.filter(hasData));
+  Object.keys(D.cnt || {}).forEach(m => { if (/^\d{4}-\d{2}$/.test(m) && m <= curYm()) set.add(m); });
+  set.add(curYm());
+  const all = [...set].sort().reverse(), years = [...new Set(all.map(m => m.slice(0, 4)))];
+  if (!Object.keys(UI.ty).length) { UI.ty[curYm().slice(0, 4)] = true; UI.tmo[curYm()] = true; }
+  const t = UI.mt;
+  return years.map(y => {
+    const ms = all.filter(m => m.slice(0, 4) === y);
+    const n = ms.reduce((a, m) => a + (monthCount(m, t) || 0), 0);
+    return treeYear(y, UI.ty[y], `tog(UI.ty,'${y}',this)`, totsTxt(n, sumK('uscite', ms), sumK('entrate', ms)), () => ms.map(m => {
+      if (UI.tmo[m] && MOVC[m] === undefined) loadMonth(m);
+      return treeMonth(m, UI.tmo[m], `tog(UI.tmo,'${m}',this)`, totsTxt(monthCount(m, t) || 0, rv('uscite', m), rv('entrate', m)), () => monthList(m, t));
+    }).join(''));
+  }).join('') + `<div class="mute small" style="text-align:center">Totali di ogni mese dalla scheda Riepilogo: le entrate comprendono buste paga e buoni pasto in busta.</div>`;
+}
+function findTree() {
+  const f = UI.find;
+  if (f.busy) return `<div class="card empty">Cerco “${esc(f.q)}” in tutti gli anni…</div>`;
+  const t = UI.mt;
+  const mov = f.mov.filter(x => !t || x.t === t), bp = (!t || t === 'Entrata') ? f.bp : [];
+  const n = mov.length + bp.length;
+  const S = (l, b) => ({ n: l.length + b.length, sp: l.filter(x => x.t === 'Spesa').reduce((a, x) => a + x.a, 0), en: l.filter(x => x.t === 'Entrata').reduce((a, x) => a + x.a, 0) + b.reduce((a, x) => a + (x.e || 0), 0) });
+  let h = `<div class="mute small" style="margin:0 4px 10px">“${esc(f.q)}”: ${f.tot} ${f.tot === 1 ? 'riga trovata' : 'righe trovate'} in tutti gli anni${f.tot > f.lim ? `, mostro le ${NF4.format(f.lim)} più recenti` : ''}${t && n !== f.tot ? ` · ${n} con il filtro` : ''}.</div>`;
+  if (!n) return h + '<div class="card empty">Nessun movimento trovato.</div>';
+  const ym = x => (x.m || x.d.slice(0, 7)) || 'senza data';
+  const months = [...new Set([...mov.map(ym), ...bp.map(ym)])].sort().reverse();
+  const years = [...new Set(months.map(m => m.slice(0, 4)))];
+  if (!Object.keys(UI.fo).length) { UI.fo['y' + years[0]] = true; UI.fo[months[0]] = true; }
+  h += years.map(y => {
+    const yl = mov.filter(x => ym(x).slice(0, 4) === y), yb = bp.filter(x => ym(x).slice(0, 4) === y), ys = S(yl, yb);
+    return treeYear(y, UI.fo['y' + y], `tog(UI.fo,'y${y}',this)`, totsTxt(ys.n, ys.sp, ys.en, 1), () => months.filter(m => m.slice(0, 4) === y).map(m => {
+      const ml = yl.filter(x => ym(x) === m), mb = yb.filter(x => ym(x) === m), s = S(ml, mb);
+      return treeMonth(m, UI.fo[m], `tog(UI.fo,'${m}',this)`, totsTxt(s.n, s.sp, s.en, 1), () => monthList(m, '', { mov: ml, bp: mb }));
+    }).join(''));
+  }).join('');
+  return h;
 }
 
 /* ================= modulo movimento ================= */
@@ -606,7 +796,7 @@ function vStart() {
 
 /* ================= modifica (pannello) ================= */
 function openEdit(r, m) {
-  const x = (UI.find ? UI.find.res : []).concat(MOVC[m] || [], ...Object.values(MOVC).filter(Boolean)).find(q => q.r === r && q.d.slice(0, 7) === m);
+  const x = (UI.find && UI.find.mov ? UI.find.mov : []).concat(MOVC[m] || [], ...Object.values(MOVC).filter(Boolean)).find(q => q.r === r && q.d.slice(0, 7) === m);
   if (!x) return;
   E = Object.assign(newForm(), { mode: 'edit', rec: x, t: x.t, a: NF2.format(x.a).replace(/\./g, ''), d: x.d, c: x.c, n: x.n, b: x.b ? NF2.format(x.b).replace(/\./g, '') : '', bOn: !!x.b, del: false });
   renderEdit(); $('#ov').classList.add('open');
@@ -674,7 +864,7 @@ function patView() {
   const voci = D.saldi.filter(s => s.x[mi] != null);
   const others = [...new Set(voci.map(s => s.s))].filter(s => !secs.includes(s));
   h += `<div class="card"><h2>Conti e voci</h2><div class="mute small">Valori della scheda Saldi a fine ${ymName(m)}, in euro.</div>
-  ${[...secs, ...others].map(sec => { const l = voci.filter(s => s.s === sec); if (!l.length) return ''; return `<h3>${esc(sec)}</h3>` + l.map(s => { const v = s.x[mi], pv = pm ? s.x[MI[pm]] : null, sg = sec === 'Debiti' ? -1 : 1; return `<div class="row" style="padding:4px 0"><span>${esc(s.v)}${s.c === 'RMB' && s.o ? ` <span class="mute small">¥ <span class="amt">${NF2.format(s.o[mi])}</span></span>` : ''}</span><span class="num">${A(sg * Math.abs(v))}${pv != null && Math.abs(v - pv) > 0.005 ? ` <span class="small ${(v - pv) * sg >= 0 ? 'in-c' : 'out-c'}">${(v - pv) > 0 ? '▲' : '▼'}</span>` : ''}</span></div>`; }).join(''); }).join('')}</div>`;
+  ${[...secs, ...others].map(sec => { const l = voci.filter(s => s.s === sec); if (!l.length) return ''; return `<h3>${esc(sec)}</h3>` + l.map(s => { const v = s.x[mi], pv = pm ? s.x[MI[pm]] : null, sg = sec === 'Debiti' ? -1 : 1; return `<div class="row" style="padding:4px 0"><span>${esc(s.v)}${s.c === 'RMB' && s.o && s.o[mi] != null && Math.abs(s.o[mi] - v) > 0.005 ? ` <span class="mute small">¥ <span class="amt">${NF2.format(s.o[mi])}</span></span>` : ''}</span><span class="num">${A(sg * Math.abs(v))}${pv != null && Math.abs(v - pv) > 0.005 ? ` <span class="small ${(v - pv) * sg >= 0 ? 'in-c' : 'out-c'}">${(v - pv) > 0 ? '▲' : '▼'}</span>` : ''}</span></div>`; }).join(''); }).join('')}</div>`;
   if (RM.tfr_p1 || RM.tfr_p2) h += `<div class="card"><h2>TFR</h2>${['tfr_p1', 'tfr_p2'].filter(k => RM[k]).map(k => `<div class="row"><span>${esc(RM[k].v)}</span>${A(rv(k, m))}</div>`).join('')}<div class="row mute small"><span>Netto stimato</span>${A(rv('tfr_netto', m))}</div></div>`;
   h += `<div class="mute small" style="text-align:center">Tutti i numeri sono calcolati nel foglio (schede Riepilogo e Calcoli PAC).</div>`;
   return h;
@@ -696,12 +886,17 @@ function catalog() {
       default: return [r.s, r.v];
     }
   };
+  const FLOW = ['Entrate', 'Uscite', 'Saving', 'Uscite per gruppo', 'Uscite per categoria', 'Entrate per categoria', 'Trasferimenti per categoria'];
+  const RATIO = { saving_pct: 'r:saving', agos_pct: 'r:agos_saving' };
   D.riep.forEach(r => {
     if (/^saldi_ok$|_pxd$|_pxm$/.test(r.k)) return;
     const u = /_pct$/.test(r.k) ? 'pct' : /_qty$/.test(r.k) ? 'qty' : /_px$/.test(r.k) ? 'px' : 'eur';
-    c.push({ id: 'r:' + r.k, name: r.v, path: pathOf(r).join(' › '), u, x: r.x });
+    const a = u === 'pct' ? (RATIO[r.k] ? 'ratio' : 'last') : FLOW.includes(r.s) ? 'sum' : 'last';
+    c.push({ id: 'r:' + r.k, name: r.v, path: pathOf(r).join(' › '), u, x: r.x, a, num: RATIO[r.k], den: 'r:entrate' });
   });
-  D.saldi.forEach(s => c.push({ id: 's:' + s.v, name: s.v, path: 'Conti › ' + s.s + ' › ' + s.v, u: 'eur', x: s.s === 'Debiti' ? s.x.map(v => v == null ? null : Math.abs(v)) : s.x }));
+  (D.bpx || []).forEach(b => c.push({ id: 'b:' + b.k, name: 'Busta paga ' + b.p + ' · ' + b.f, path: 'Buste paga › ' + b.p + ' › ' + b.f, u: b.u, x: b.x,
+    a: b.a === 'pct' ? 'inv' : b.a, num: 'b:' + b.p + '|e', den: 'b:' + b.p + '|lo' }));
+  D.saldi.forEach(s => c.push({ id: 's:' + s.v, name: s.v, path: 'Conti › ' + s.s + ' › ' + s.v, u: 'eur', a: 'last', x: s.s === 'Debiti' ? s.x.map(v => v == null ? null : Math.abs(v)) : s.x }));
   catalog.d = D; catalog.c = c;
   return c;
 }
@@ -719,7 +914,7 @@ function andView() {
   <div class="card"><div class="chips">${favChips}${sugChips}</div>
   <div style="position:relative;margin-top:10px"><input id="aq" type="search" placeholder="Cerca una voce: luce, spesa, net worth, SWDA…" autocomplete="off" oninput="andSearch(this.value)" style="margin:0"><div id="ares"></div></div>
   <div class="ser">${sel.map(s => `<span class="chip on"><span class="key" style="background:${PCOL[s.slot]}"></span>${esc(s.path)}<span class="x" role="button" onclick="andDel('${esc(s.id).replace(/'/g, '&#39;')}')" aria-label="Togli">×</span></span>`).join('') || '<span class="mute small">Scegli fino a 3 voci da confrontare.</span>'}</div>
-  <div class="seg">${[['12', '12 mesi'], ['y', 'Quest\'anno'], ['36', '3 anni'], ['all', 'Tutto']].map(([k, n]) => `<button class="${AND.per === k ? 'on' : ''}" onclick="AND.per='${k}';andSave();render()">${n}</button>`).join('')}</div>
+  <div class="seg sm">${[['12', '12 mesi'], ['y', 'Quest\'anno'], ['36', '3 anni'], ['all', 'Tutto'], ['yr', 'Per anno']].map(([k, n]) => `<button class="${AND.per === k ? 'on' : ''}" onclick="AND.per='${k}';andSave();render()">${n}</button>`).join('')}</div>
   <div class="chart" id="chart" style="margin-top:12px"></div><div class="readout" id="ro"></div>
   ${sel.length ? `<div class="row" style="margin-top:6px"><button class="chip" onclick="saveFavAsk()">☆ Salva questa vista</button><button class="chip" onclick="UI.tv=!UI.tv;render()">${UI.tv ? 'Nascondi tabella' : 'Mostra tabella'}</button></div><div id="favask"></div>` : ''}
   <div id="tvw"></div></div>
@@ -778,17 +973,35 @@ function drawChart() {
   const cat = catalog();
   const sel = AND.sel.map(s => Object.assign({}, cat.find(c => c.id === s.id), { slot: s.slot })).sort((a, b) => a.slot - b.slot);
   if (!sel.length) { box.innerHTML = '<div class="empty">Cerca e scegli una voce qui sopra.</div>'; $('#ro').innerHTML = ''; $('#tvw').innerHTML = ''; return; }
-  // periodo
-  let i1 = D.months.length - 1;
-  while (i1 > 0 && sel.every(s => s.x[i1] == null || (s.x[i1] === 0 && !hasData(D.months[i1])))) i1--;
-  if (D.months[i1] !== curYm() && sel.some(s => s.u !== 'eur' || !/r:(entrate|uscite|saving|grp|cat|netto|buoni|agos)/.test(s.id))) { /* stock: fino all'ultimo mese con dati */ }
-  let i0 = 0;
-  while (i0 < i1 && sel.every(s => s.x[i0] == null || s.x[i0] === 0)) i0++;
-  if (AND.per === '12') i0 = Math.max(i0, i1 - 11);
-  else if (AND.per === '36') i0 = Math.max(i0, i1 - 35);
-  else if (AND.per === 'y') i0 = Math.max(i0, D.months.indexOf(D.months[i1].slice(0, 4) + '-01'));
-  const ms = D.months.slice(i0, i1 + 1), u = sel[0].u;
-  const S = sel.map(s => ({ s, v: s.x.slice(i0, i1 + 1) }));
+  const u = sel[0].u;
+  let S, XL, RL, TL;
+  if (AND.per === 'yr') {
+    // un punto per anno: somma dei mesi (entrate, uscite, categorie, buste paga) o valore di fine anno (patrimonio)
+    const ys = [...new Set(D.months.map(m => m.slice(0, 4)))];
+    const ag = sel.map(s => yearAgg(s, ys, cat));
+    let a = 0, b = ys.length - 1;
+    while (a < b && ag.every(q => q.v[a] == null)) a++;
+    while (b > a && ag.every(q => q.v[b] == null)) b--;
+    const Y = ys.slice(a, b + 1);
+    S = sel.map((s, j) => ({ s, v: ag[j].v.slice(a, b + 1) }));
+    const span = Y.map((y, i) => { const f = Math.min(...ag.map(q => q.f[a + i] || 13)), l = Math.max(...ag.map(q => q.l[a + i] || 0)); return [f, l]; });
+    XL = Y;
+    RL = Y.map((y, i) => { const [f, l] = span[i]; return y + (f > 1 && l < 12 && l ? ` (${MESI[f - 1]}–${MESI[l - 1]})` : l && l < 12 ? ` (fino a ${MESI[l - 1]})` : f > 1 && f < 13 ? ` (da ${MESI[f - 1]})` : ''); });
+    TL = RL;
+  } else {
+    let i1 = D.months.length - 1;
+    while (i1 > 0 && sel.every(s => s.x[i1] == null || (s.x[i1] === 0 && !hasData(D.months[i1])))) i1--;
+    let i0 = 0;
+    while (i0 < i1 && sel.every(s => s.x[i0] == null || s.x[i0] === 0)) i0++;
+    if (AND.per === '12') i0 = Math.max(i0, i1 - 11);
+    else if (AND.per === '36') i0 = Math.max(i0, i1 - 35);
+    else if (AND.per === 'y') i0 = Math.max(i0, D.months.indexOf(D.months[i1].slice(0, 4) + '-01'));
+    const ms = D.months.slice(i0, i1 + 1);
+    S = sel.map(s => ({ s, v: s.x.slice(i0, i1 + 1) }));
+    XL = ms.map(ymShort);
+    RL = ms.map(m => `<span style="text-transform:capitalize">${ymName(m)}</span>${m === curYm() ? ' (in corso)' : ''}`);
+    TL = XL;
+  }
   const vals = S.flatMap(q => q.v.filter(v => v != null));
   if (!vals.length) { box.innerHTML = '<div class="empty">Nessun valore nel periodo scelto.</div>'; $('#ro').innerHTML = ''; $('#tvw').innerHTML = ''; return; }
   let lo = Math.min(...vals), hi = Math.max(...vals);
@@ -796,11 +1009,11 @@ function drawChart() {
   if (hi <= 0 && hi > lo * 0.6) hi = 0;
   const tk = niceTicks(lo, hi, 4);
   const W = Math.max(280, box.clientWidth || 320), H = 230, pl = 46, pr = 12, pt = 10, pb = 24;
-  const n = ms.length, X = i => pl + (n === 1 ? (W - pl - pr) / 2 : i * (W - pl - pr) / (n - 1)), Y = v => pt + (tk.b - v) / (tk.b - tk.a) * (H - pt - pb);
+  const n = XL.length, X = i => pl + (n === 1 ? (W - pl - pr) / 2 : i * (W - pl - pr) / (n - 1)), Y = v => pt + (tk.b - v) / (tk.b - tk.a) * (H - pt - pb);
   let g = '';
   tk.t.forEach(v => { g += `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)" stroke-width="1"/><text x="${pl - 6}" y="${Y(v) + 4}" text-anchor="end">${fmtAxis(u, v)}</text>`; });
   const every = Math.max(1, Math.ceil(n / 6));
-  ms.forEach((m, i) => { if ((n - 1 - i) % every === 0) g += `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${ymShort(m)}</text>`; });
+  XL.forEach((m, i) => { if ((n - 1 - i) % every === 0) g += `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${m}</text>`; });
   S.forEach(({ s, v }) => {
     let d = '', on = false;
     v.forEach((y, i) => { if (y == null) { on = false; return; } d += (on ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(y).toFixed(1); on = true; });
@@ -816,7 +1029,7 @@ function drawChart() {
     readout(i);
   };
   const readout = i => {
-    $('#ro').innerHTML = `<div class="mute small" style="text-transform:capitalize">${ymName(ms[i])}${ms[i] === curYm() ? ' (in corso)' : ''}</div>` +
+    $('#ro').innerHTML = `<div class="mute small">${RL[i]}</div>` +
       S.map(({ s, v }) => `<div class="row"><span><span class="key" style="background:${PCOL[s.slot]}"></span> ${esc(s.name)}</span><span class="v amt num">${fmtU(u, v[i])}</span></div>`).join('');
   };
   const at = ev => { const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * W; let bi = 0; for (let i = 1; i < n; i++) if (Math.abs(X(i) - x) < Math.abs(X(bi) - x)) bi = i; return bi; };
@@ -824,10 +1037,31 @@ function drawChart() {
   svg.addEventListener('pointerdown', e => pick(at(e)));
   let li = n - 1; while (li > 0 && S.every(q => q.v[li] == null)) li--;
   pick(li);
-  $('#tvw').innerHTML = UI.tv ? `<div style="overflow:auto;margin-top:10px"><table class="tv"><tr><th>Mese</th>${S.map(({ s }) => `<th><span class="key" style="background:${PCOL[s.slot]}"></span> ${esc(s.name)}</th>`).join('')}</tr>
-    ${ms.map((m, i) => ({ m, i })).reverse().map(({ m, i }) => `<tr><td>${ymShort(m)}</td>${S.map(({ v }) => `<td class="amt num">${fmtU(u, v[i])}</td>`).join('')}</tr>`).join('')}</table></div>` : '';
+  $('#tvw').innerHTML = UI.tv ? `<div style="overflow:auto;margin-top:10px"><table class="tv"><tr><th>${AND.per === 'yr' ? 'Anno' : 'Mese'}</th>${S.map(({ s }) => `<th><span class="key" style="background:${PCOL[s.slot]}"></span> ${esc(s.name)}</th>`).join('')}</tr>
+    ${TL.map((m, i) => ({ m, i })).reverse().map(({ m, i }) => `<tr><td>${m}</td>${S.map(({ v }) => `<td class="amt num">${fmtU(u, v[i])}</td>`).join('')}</tr>`).join('')}</table></div>` : '';
 }
 window.addEventListener('resize', () => { if (UI.tab === 'and' && D) drawChart(); });
+/** Valori per anno di una voce: v = valore, f/l = primo e ultimo mese (1-12) con dati. */
+function yearAgg(c, ys, cat) {
+  const byId = id => cat.find(x => x.id === id);
+  const num = c.num && byId(c.num), den = c.den && byId(c.den);
+  const v = [], f = [], l = [];
+  ys.forEach(y => {
+    const idx = []; D.months.forEach((m, i) => { if (m.slice(0, 4) === y) idx.push(i); });
+    const flow = c.a === 'sum' || c.a === 'ratio';
+    const has = idx.filter(i => c.x[i] != null && (!flow || hasData(D.months[i])));
+    f.push(has.length ? +D.months[has[0]].slice(5) : null); l.push(has.length ? +D.months[has[has.length - 1]].slice(5) : null);
+    if (!has.length) { v.push(null); return; }
+    const sum = (s, ii) => ii.reduce((a, i) => a + (s.x[i] || 0), 0);
+    if (c.a === 'sum') v.push(sum(c, has));
+    else if (c.a === 'max') v.push(Math.max(...has.map(i => c.x[i])));
+    else if ((c.a === 'ratio' || c.a === 'inv') && num && den) {
+      const ii = idx.filter(i => num.x[i] != null && den.x[i] != null), d = sum(den, ii);
+      v.push(d ? (c.a === 'inv' ? 1 - sum(num, ii) / d : sum(num, ii) / d) : null);
+    } else v.push(c.x[has[has.length - 1]]);
+  });
+  return { v, f, l };
+}
 
 /* ================= collegamento ================= */
 function connectView(first) {
@@ -867,7 +1101,7 @@ function openSettings() {
   <h3>${CFG ? 'Ricollega (codice nuovo)' : 'Collega al foglio'}</h3>${connectView(false)}
   ${CFG ? `<button class="btn d w" onclick="if(this.dataset.s){unlink()}else{this.dataset.s=1;this.textContent='Tocca di nuovo per scollegare'}">Scollega questo dispositivo</button>` : ''}
   <h3>App</h3><button class="btn g w" onclick="updateApp()">Aggiorna l'app all'ultima versione</button>
-  <div class="mute small" style="margin-top:12px">FinFam 2.0 · i dati restano nel vostro foglio Google. Su questo dispositivo restano solo il collegamento, una copia degli ultimi dati letti e le viste salvate di Andamento.</div>`;
+  <div class="mute small" style="margin-top:12px">FinFam 2.1 · i dati restano nel vostro foglio Google. Su questo dispositivo restano solo il collegamento, una copia degli ultimi dati letti e le viste salvate di Andamento.</div>`;
   $('#ov').classList.add('open');
 }
 function unlink() { localStorage.removeItem('ff2.cfg'); localStorage.removeItem('ff2.cache'); CFG = null; D = null; MOVC = {}; $('#ov').classList.remove('open'); render(); }
@@ -875,6 +1109,28 @@ async function updateApp() {
   try { const r = await navigator.serviceWorker.getRegistration(); if (r) await r.update(); const ks = await caches.keys(); await Promise.all(ks.filter(k => k.startsWith('finfam2-')).map(k => caches.delete(k))); } catch (e) { }
   location.reload();
 }
+
+/* ================= scorrimento col dito (Home e Patrimonio) ================= */
+let SW = null;
+function swipe(k) {
+  let ok = false;
+  if (UI.tab === 'home' && UI.hv === 'y') { const l = homeYears(), i = l.indexOf(UI.hy) + k; if (i >= 0 && i < l.length) { UI.hy = l[i]; ok = true; } }
+  else if (UI.tab === 'home') { const l = homeMonths(), i = l.indexOf(UI.hm) + k; if (i >= 0 && i < l.length) { UI.hm = l[i]; ok = true; } }
+  else if (UI.tab === 'pat') { const l = patMonths(), i = l.indexOf(UI.pm) + k; if (i >= 0 && i < l.length) { UI.pm = l[i]; ok = true; } }
+  if (!ok) return;
+  render();
+  const m = $('#main');
+  if (m.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) m.animate([{ opacity: .35, transform: `translateX(${k * 28}px)` }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' });
+}
+$('#main').addEventListener('touchstart', e => {
+  SW = (D && ['home', 'pat'].includes(UI.tab) && e.touches.length === 1 && !e.target.closest('input,select,textarea,.chart,.ybars,table')) ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null;
+}, { passive: true });
+$('#main').addEventListener('touchend', e => {
+  if (!SW) return;
+  const t = e.changedTouches[0], dx = t.clientX - SW.x, dy = t.clientY - SW.y, ok = Math.abs(dx) > 60 && Math.abs(dx) > 1.6 * Math.abs(dy) && Date.now() - SW.t < 900;
+  SW = null;
+  if (ok) swipe(dx < 0 ? 1 : -1);
+}, { passive: true });
 
 /* ================= avvio ================= */
 if (store.get('priv', false)) document.body.classList.add('priv');
