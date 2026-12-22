@@ -12,7 +12,7 @@
  * Lo script legge e scrive solo questo foglio.
  */
 
-const FF_VER = '2.2.0';
+const FF_VER = '2.2.1';
 const FOGLIO_VER = 3;        // versione delle note e dei controlli messi da "Aggiorna il foglio"
 const SH = {
   MOV: 'Movimenti', CAT: 'Categorie', REG: 'Regole', BP: 'Buste paga', SALDI: 'Saldi',
@@ -327,6 +327,41 @@ function riparaFormule() {
 }
 
 /** Scrive le formule; restituisce [righe Investimenti, righe Buste paga]. */
+/* ===== Formule scritte dallo script, nella sintassi del foglio =====
+   Nei fogli in italiano (e in molte altre lingue) Google vuole il punto e virgola tra gli argomenti e la virgola
+   decimale anche nelle formule scritte dallo script: con la virgola mostra #ERROR!. Una prova su una cella decide. */
+let FMODO_ = null, FPROVA_ = false;
+function modoFormule_(cell) {
+  if (FMODO_) return FMODO_;
+  const prove = [['en', '=IF(1>0,0.5,0)'], ['it', '=IF(1>0;0,5;0)'], ['pv', '=IF(1>0;0.5;0)']];
+  for (let i = 0; i < prove.length && !FMODO_; i++) {
+    cell.setFormula(prove[i][1]);
+    SpreadsheetApp.flush();
+    if (cell.getValue() === 0.5) FMODO_ = prove[i][0];
+  }
+  FPROVA_ = !!FMODO_;
+  return FMODO_ = FMODO_ || 'en';
+}
+/** Da formula "inglese" (virgole, punto decimale) alla sintassi del foglio. */
+function locF_(f, m) {
+  if (m === 'en' || typeof f !== 'string' || f[0] !== '=') return f;
+  let out = '', q = '';
+  for (let i = 0; i < f.length; i++) {
+    const ch = f[i];
+    if (q) { out += ch; if (ch === q) q = ''; continue; }
+    if (ch === '"' || ch === "'") { q = ch; out += ch; continue; }
+    if (ch === ',') { out += ';'; continue; }
+    if (ch === '.' && m === 'it' && /\d/.test(f[i - 1] || '') && /\d/.test(f[i + 1] || '')) { out += ','; continue; }
+    out += ch;
+  }
+  return out;
+}
+function scriviF_(rg, f) {
+  const m = modoFormule_(rg.getCell(1, 1));
+  rg.setFormulas(f.map(r => r.map(x => locF_(x, m))));
+  return rg;
+}
+
 function ripara_() {
   const iv = sheet_(SH.INV), bp = sheet_(SH.BP);
   if (String(iv.getRange(1, 14).getValue()).trim() !== 'Fattore prezzo' || String(iv.getRange(1, 17).getValue()).indexOf('Liquidit') < 0)
@@ -348,14 +383,14 @@ function ripara_() {
     ]);
   }
   for (let r = 2; r <= nb + 1; r++) fb.push(['=IF(AND(E' + r + '<>"",N(G' + r + ')>0),1-E' + r + '/G' + r + ',"")']);
-  if (ni > 0) iv.getRange(2, 14, ni, 4).setFormulas(fi);
-  if (nb > 0) bp.getRange(2, 17, nb, 1).setFormulas(fb);
+  if (ni > 0) scriviF_(iv.getRange(2, 14, ni, 4), fi);
+  if (nb > 0) scriviF_(bp.getRange(2, 17, nb, 1), fb);
   let nc = 0;
   if (cd) {
     nc = Math.min(CD_N, cd.getMaxRows()) - 1;
     const fc = [];
     for (let r = 2; r <= nc + 1; r++) fc.push(['=IF(AND(E' + r + '="",F' + r + '="",G' + r + '=""),"",N(E' + r + ')-N(F' + r + ')-N(G' + r + '))']);
-    if (nc > 0) cd.getRange(2, 9, nc, 1).setFormulas(fc);
+    if (nc > 0) scriviF_(cd.getRange(2, 9, nc, 1), fc);
   }
   return [ni, nb, nc];
 }
@@ -388,16 +423,17 @@ function nuoviControlli_(x) {
   const ck = sheet_(SH.CTRL);
   const last = Math.max(2, ck.getLastRow());
   const have = {};
-  ck.getRange(2, 1, last - 1, 1).getValues().forEach(r => { have[String(r[0]).trim()] = true; });
+  ck.getRange(2, 1, last - 1, 1).getValues().forEach((r, i) => { const n = String(r[0]).trim(); if (n) have[n] = i + 2; });
   let r = 1;
   ck.getRange(1, 1, last, 1).getValues().forEach((x, i) => { if (String(x[0]).trim()) r = i + 1; });
   let k = 0;
   CTRL_NUOVI.forEach(c => {
-    if (have[c[0]]) return;
     if (typeof c[1] === 'function' && !(x && x.rowOf && x.rowOf.dep_diff_n)) return;
-    r++;
     const f = typeof c[1] === 'function' ? c[1](x) : c[1];
-    ck.getRange(r, 1, 1, 3).setValues([[c[0], f, c[2]]]);
+    if (have[c[0]]) { scriviF_(ck.getRange(have[c[0]], 2), [[f]]); return; }
+    r++;
+    ck.getRange(r, 1, 1, 3).setValues([[c[0], '', c[2]]]);
+    scriviF_(ck.getRange(r, 2), [[f]]);
     try { ck.getRange(2, 1, 1, 3).copyTo(ck.getRange(r, 1, 1, 3), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false); } catch (e) { /* solo colori */ }
     k++;
   });
@@ -584,13 +620,17 @@ function riepilogo22_() {
     const rr = rowOf[x[2]];
     try { rp.getRange(rowOf.immobili, 1, 1, MC0 - 1 + nM).copyTo(rp.getRange(rr, 1, 1, MC0 - 1 + nM), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false); } catch (e) { /* solo formato */ }
     rp.getRange(rr, 1, 1, 4).setValues([[x[0], x[1], x[2], x[3]]]);
-    rp.getRange(rr, MC0, 1, nM).setFormulas([cols.map((c, j) => '=' + risolvi_(x[4], j, cols, rowOf))]).setNumberFormat(x[5]);
+    rp.getRange(rr, MC0, 1, nM).setNumberFormat(x[5]);
+  });
+  righe22_().forEach(x => {
+    if (String(x[1]).charAt(0) === '=') scriviF_(rp.getRange(rowOf[x[2]], 2), [[x[1]]]);
+    scriviF_(rp.getRange(rowOf[x[2]], MC0, 1, nM), [cols.map((c, j) => '=' + risolvi_(x[4], j, cols, rowOf))]);
   });
   rp.getRange(rowOf.nw, 2).setValue('Net Worth');
   rp.getRange(rowOf.nw, 4).setValue('Liquidità conti + altri investimenti + titoli + liquidità PAC + TFR netto − debiti (senza Immobili e Asset Cina)');
   rp.getRange(rowOf.nw_tot, 2).setValue('Net Worth totale');
   rp.getRange(rowOf.nw_tot, 4).setValue('Net Worth + Immobili + Asset Cina');
-  rp.getRange(rowOf.nw_tot, MC0, 1, nM).setFormulas([cols.map(c =>
+  scriviF_(rp.getRange(rowOf.nw_tot, MC0, 1, nM), [cols.map(c =>
     '=IF(' + c + rowOf.saldi_ok + '=1,' + c + rowOf.nw + '+' + c + rowOf.immobili + '+' + c + rowOf.asset_cina + ',"")')]);
   return { n: nuove.length, rowOf: rowOf, cols: cols, c0: cols[0], c1: cols[nM - 1] };
 }
@@ -608,19 +648,24 @@ function annuale22_(x) {
     if (i && k) { have[k] = i + 1; lastKey = i + 1; }
     if (/^Flussi \(/.test(String(r[0]))) noteR = i + 1;
   });
-  const add = [['asset_cina', 'stock'], ['dep_netti', 'flow']].filter(a => !have[a[0]]);
-  if (!add.length) return 0;
+  const tutte = [['asset_cina', 'stock'], ['dep_netti', 'flow']], add = tutte.filter(a => !have[a[0]]);
   const years = ra.getRange(1, 3, 1, Math.max(1, ra.getLastColumn() - 2)).getValues()[0].filter(y => typeof y === 'number');
-  const note = noteR ? String(v[noteR - 1][0]) : '';
-  if (noteR) ra.getRange(noteR, 1).setValue('');
+  const note = noteR && add.length ? String(v[noteR - 1][0]) : '';
+  if (note) ra.getRange(noteR, 1).setValue('');
   const H = 'Riepilogo!$' + x.c0 + '$1:$' + x.c1 + '$1';
   const R = r => 'Riepilogo!$' + x.c0 + '$' + r + ':$' + x.c1 + '$' + r;
   const ok = x.rowOf.saldi_ok;
-  add.forEach((a, i) => {
-    const rr = lastKey + 1 + i, r = x.rowOf[a[0]];
-    if (have.immobili) try { ra.getRange(have.immobili, 1, 1, 2 + years.length).copyTo(ra.getRange(rr, 1, 1, 2 + years.length), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false); } catch (e) { /* solo formato */ }
-    ra.getRange(rr, 1, 1, 2).setValues([['=Riepilogo!$B$' + r, a[0]]]);
-    ra.getRange(rr, 3, 1, years.length).setFormulas([years.map(y => a[1] === 'flow'
+  let nuova = 0;
+  tutte.forEach(a => {
+    const r = x.rowOf[a[0]];
+    let rr = have[a[0]];
+    if (!rr) {
+      rr = lastKey + 1 + nuova++;
+      if (have.immobili) try { ra.getRange(have.immobili, 1, 1, 2 + years.length).copyTo(ra.getRange(rr, 1, 1, 2 + years.length), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false); } catch (e) { /* solo formato */ }
+      ra.getRange(rr, 1, 1, 2).setValues([['=Riepilogo!$B$' + r, a[0]]]);
+    }
+    if (!years.length) return;
+    scriviF_(ra.getRange(rr, 3, 1, years.length), [years.map(y => a[1] === 'flow'
       ? '=SUMIFS(' + R(r) + ',' + H + ',">="&DATE(' + y + ',1,1),' + H + ',"<"&DATE(' + (y + 1) + ',1,1))'
       : '=IFERROR(INDEX(' + R(r) + ',MATCH(MAXIFS(' + H + ',' + R(ok) + ',1,' + H + ',">="&DATE(' + y + ',1,1),' + H + ',"<"&DATE(' + (y + 1) + ',1,1)),' + H + ',0)),"")')]).setNumberFormat(FMT_EUR);
   });
@@ -647,6 +692,8 @@ function aggiornaFoglio() {
   try { noteColonne_(); fatto.push('Note sulle intestazioni delle colonne: passa il mouse (o tocca) sull\'intestazione per leggere cosa scrivere.'); } catch (e) { fatto.push('Note: non riuscito (' + e.message + ').'); }
   try { const k = nuoviControlli_(x); fatto.push(k ? 'Scheda Controlli: aggiunti ' + k + ' controlli.' : 'Scheda Controlli: già aggiornata.'); } catch (e) { fatto.push('Controlli: non riuscito (' + e.message + ').'); }
   try { ripara_(); fatto.push('Formule delle colonne grigie rimesse (Investimenti N–Q, Buste paga Q, Conti deposito I).'); } catch (e) { fatto.push('Formule: ' + e.message); }
+  if (FMODO_ && !FPROVA_) fatto.push('ATTENZIONE: il foglio non ha accettato la formula di prova, potresti vedere #ERROR!. Scrivimi questo messaggio.');
+  else if (FMODO_ && FMODO_ !== 'en') fatto.push('Formule scritte con il punto e virgola, come vuole il foglio in italiano.');
   try { Object.keys(LISTE).forEach(n => { const sh = SpreadsheetApp.getActive().getSheetByName(n); if (sh) convalida_(sh, 1, sh.getMaxRows()); }); fatto.push('Menu a tendina rimessi (in Saldi, colonna A, c\'è anche Asset Cina).'); } catch (e) { /* niente */ }
   if (ok) PropertiesService.getScriptProperties().setProperty('FINFAM_FOGLIO', String(FOGLIO_VER));
   ui.alert('Aggiorna il foglio', (ok ? 'Foglio aggiornato alla versione ' + FF_VER + '. I tuoi dati non sono stati toccati.'
