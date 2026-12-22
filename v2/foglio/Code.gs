@@ -41,7 +41,7 @@ const LISTE = {
 const FMT_DATA = 'dd/MM/yyyy';
 const INV_N = 3000, BP_N = 3000;   // ultime righe di Investimenti e Buste paga contate dal foglio
 const BP_NCOL = 17;
-const NDEP = 4, DEP_R0 = 26, CD_N = 1000;   // conti deposito: nomi in Impostazioni B26..B29, righe 2..1000 della scheda
+const NDEP = 4, DEP_R0 = 26, CD_N = 1000, CHK_R = DEP_R0 + NDEP;   // conti deposito: nomi in Impostazioni B26..B29, righe 2..1000 della scheda
 /** Controlli che segnalano dati ancora da inserire per il mese scorso (gli altri sono errori veri). */
 const CTRL_MANCANTI = /^(Busta paga del mese mancante|Saldi del mese vuoti|Cambio RMB del mese mancante|Titoli posseduti senza prezzo del mese)/;
 const GIORNO_MANCANTI = 16;  // i "mancanti" del mese scorso compaiono nell'app da questo giorno del mese
@@ -532,8 +532,8 @@ function righe22_() {
       'IF(OR(' + skip + ',' + first + '=0,<<' + p + '_saldo>>=""),"",IFERROR(IF(COUNTIFS(<<s:' + p + '_saldo>>:<<' + p + '_saldo>>,">0",' + win + ')<12,"",' +
       '12*SUM(<<s:' + p + '_netti>>:<<' + p + '_netti>>)/SUM(<<s:' + p + '_saldo>>:<<' + p + '_saldo>>)),""))', FMT_PCT]);
     out.push(['Conti deposito', lab('differenza saldo'), p + '_diff',
-      'Saldo − (saldo del mese prima + versamenti − prelievi + interessi netti): 0 se torna. Vuoto prima della prima riga in Conti deposito',
-      'IF(OR(' + skip + ',<<' + p + '_saldo>>="",<<p:' + p + '_saldo>>="",' + first + '=0,EDATE({c}$1,1)<=' + first + '),"",' +
+      'Saldo − (saldo del mese prima + versamenti − prelievi + interessi netti): 0 se torna. Vuoto prima della prima riga in Conti deposito e prima del mese di Impostazioni B30',
+      'IF(OR(' + skip + ',<<' + p + '_saldo>>="",<<p:' + p + '_saldo>>="",' + first + '=0,EDATE({c}$1,1)<=' + first + ',AND(N(Impostazioni!$B$' + CHK_R + ')>0,{c}$1<EOMONTH(Impostazioni!$B$' + CHK_R + ',-1)+1)),"",' +
       'ROUND(<<' + p + '_saldo>>-(<<p:' + p + '_saldo>>+<<' + p + '_vers>>-<<' + p + '_prel>>+<<' + p + '_netti>>),2))', FMT_EUR]);
   }
   const all = (f, j) => { const a = []; for (let k = 1; k <= NDEP; k++) a.push(f(k)); return a.join(j); };
@@ -576,6 +576,16 @@ function contiDeposito_() {
 
 /** Scrive in Impostazioni (righe 25–29) i nomi dei conti deposito, presi dalle voci dei Saldi con "Santander" o "deposito".
  *  Restituisce i nomi scritti, oppure null se c'erano già. */
+/** 2.2.1: Impostazioni riga 30, mese da cui controllare i saldi dei conti deposito (vuoto = da sempre). */
+function impChk_() {
+  const im = sheet_(SH.IMP), v = im.getRange(CHK_R, 1, 1, 3).getValues()[0];
+  if (String(v[0]).trim() === 'Controlla conti deposito dal') return false;
+  if (v.some(x => String(x).trim() !== '')) throw new Error('la riga ' + CHK_R + ' non è vuota: non la tocco. Spostala e rifai FinFam > Aggiorna il foglio.');
+  im.getRange(CHK_R, 1, 1, 3).setValues([['Controlla conti deposito dal', '', 'Mese (es. 01/12/2026): prima di questo le differenze di saldo non vengono segnalate. Vuoto = da sempre.']]);
+  im.getRange(CHK_R, 2).setNumberFormat('mm/yyyy');
+  im.getRange(CHK_R, 3).setFontStyle('italic').setFontColor('#6B7280');
+  return true;
+}
 function impDep_() {
   const im = sheet_(SH.IMP);
   const v = im.getRange(DEP_R0 - 1, 1, NDEP + 1, 3).getValues();
@@ -684,6 +694,7 @@ function aggiornaFoglio() {
     if (nomi) fatto.push(nomi.length ? 'Impostazioni B26–B29, nomi dei conti deposito presi dai Saldi: ' + nomi.join(', ') + '. Se non sono giusti, cambiali lì (devono essere identici alle voci dei Saldi).'
       : 'Impostazioni B26–B29: scrivi i nomi dei conti deposito, identici alle voci dei Saldi.');
   } catch (e) { fatto.push('Impostazioni: ' + e.message); }
+  try { if (impChk_()) fatto.push('Impostazioni B30 «Controlla conti deposito dal»: scrivi un mese per non segnalare più le differenze di saldo dei mesi prima.'); } catch (e) { fatto.push('Impostazioni: ' + e.message); }
   try {
     x = riepilogo22_();
     fatto.push('Riepilogo: Net Worth e Net Worth totale senza "(con casa)/(senza casa)"; il totale ora comprende Asset Cina' + (x.n ? '; aggiunte ' + x.n + ' righe (Asset Cina e conti deposito).' : '.'));
